@@ -8,7 +8,33 @@
           @click.self="handleCancel"
           @keydown.esc="handleCancel"
       >
-        <div class="modal-container" role="dialog" aria-modal="true"
+        <div
+            v-if="isDeleteSessionVariant"
+            class="modal-container delete-session-modal"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="modalStore.componentModals.ConfirmModal.title">
+          <div class="delete-session-title">{{ modalStore.componentModals.ConfirmModal.title }}</div>
+          <p v-if="modalStore.componentModals.ConfirmModal.message" class="delete-session-message">
+            {{ modalStore.componentModals.ConfirmModal.message }}
+          </p>
+          <div class="delete-session-actions">
+            <button
+                class="delete-session-confirm-btn"
+                @click="handleConfirm"
+                ref="confirmButtonRef">
+              {{ modalStore.componentModals.ConfirmModal.confirmText }}
+            </button>
+            <button
+                class="delete-session-cancel-btn"
+                @click="handleCancel"
+                ref="cancelButtonRef">
+              {{ modalStore.componentModals.ConfirmModal.cancelText }}
+            </button>
+          </div>
+        </div>
+
+        <div v-else class="modal-container" role="dialog" aria-modal="true"
              :aria-label="modalStore.componentModals.ConfirmModal.title">
           <!-- 头部：标题居中，关闭按钮固定在右上角 -->
           <div class="modal-header">
@@ -55,13 +81,17 @@
 </template>
 
 <script setup>
-import {ref, onMounted, onUnmounted, nextTick, watch} from 'vue'
+import {ref, onMounted, onUnmounted, nextTick, watch, computed} from 'vue'
 import {useModalStore} from '@/stores/modalStore'
 
 const modalStore = useModalStore()
 
 const confirmButtonRef = ref(null)
 const cancelButtonRef = ref(null)
+
+const isDeleteSessionVariant = computed(() => {
+  return modalStore.componentModals.ConfirmModal.variant === 'delete-session'
+})
 
 // 取消按钮事件（保持原有逻辑，无改动）
 const handleCancel = () => {
@@ -152,6 +182,100 @@ onUnmounted(() => {
   box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0, 0, 0, 0.05);
   overflow: hidden;
   animation: modalSlideUp 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+}
+
+/* 删除会话专用确认框：布局参考目标样式，颜色沿用项目主题变量 */
+.modal-container.delete-session-modal {
+  width: min(360px, 78vw);
+  max-width: min(360px, 78vw);
+  padding: 24px 22px 10px;
+  background: var(--card-hover, #ffffff);
+  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.08));
+  border-radius: 24px;
+  box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.delete-session-title {
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary, var(--gray-800, #212529));
+  letter-spacing: 0;
+}
+
+.delete-session-message {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary, var(--gray-600, #495057));
+  word-break: break-word;
+}
+
+.delete-session-actions {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.delete-session-confirm-btn,
+.delete-session-cancel-btn {
+  width: 100%;
+  border: none;
+  border-radius: 999px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, filter 0.2s ease, transform 0.15s ease;
+}
+
+.delete-session-confirm-btn {
+  height: 44px;
+  background: var(--error-color, rgb(224, 49, 49));
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.delete-session-confirm-btn:hover {
+  filter: brightness(0.94);
+}
+
+.delete-session-confirm-btn:active {
+  filter: brightness(0.87);
+  transform: scale(0.99);
+}
+
+.delete-session-confirm-btn:focus-visible {
+  outline: 2px solid var(--error-color, rgb(224, 49, 49));
+  outline-offset: 3px;
+}
+
+.delete-session-cancel-btn {
+  width: 100%;
+  height: 42px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary, var(--gray-600, #495057));
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.delete-session-cancel-btn:hover {
+  background: var(--card-bg, var(--gray-100, #e9ecef));
+  color: var(--text-primary, var(--gray-800, #212529));
+}
+
+.delete-session-cancel-btn:active {
+  background: var(--gray-200, #dee2e6);
+}
+
+.delete-session-cancel-btn:focus-visible {
+  outline: 2px solid var(--primary-color, #434a50);
+  outline-offset: 2px;
 }
 
 /* 头部：标题居中，关闭按钮绝对定位在右上角 */

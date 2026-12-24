@@ -26,7 +26,7 @@
 </template>
 
 <script setup>
-import bgImage from '@/static/images/FirstL.jpeg';
+import bgImage from '@/static/images/FirstL.webp';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();

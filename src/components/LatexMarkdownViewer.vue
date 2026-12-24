@@ -51,6 +51,14 @@ const renderedHtml = computed(() => {
   font-size: 15px;
 }
 
+/* 列表：重置浏览器默认缩进，避免有序/无序列表比普通段落明显右移 */
+:deep(ol),
+:deep(ul) {
+  margin: 0;
+  padding-left: 0;
+  list-style-position: inside;
+}
+
 /* 公式样式 */
 :deep(.katex) {
   font-size: 1em;

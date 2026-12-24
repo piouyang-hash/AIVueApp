@@ -29,6 +29,7 @@ export const useModalStore = defineStore('modalStore', {
                     visible: false,
                     item: null,
                     dom: null, // 🔥 新增：存储长按获取的原生DOM
+                    anchor: null, // 长按前的原始气泡位置快照
                 },
             },
             CreatePage: { // 创作中心页面
@@ -83,7 +84,7 @@ export const useModalStore = defineStore('modalStore', {
                 visible: false, // 弹窗显隐状态
                 // 可扩展弹窗其他配置：标题、数据等
                 title: '附加物选择',
-                options: ['选项1', '选项2', '选项3'] // 示例选项，可自定义
+                options: ['相机', '照片', '文件', '插件', '深入思考']
             },
             // ConfirmModal 确认弹窗
             ConfirmModal: {
@@ -95,7 +96,10 @@ export const useModalStore = defineStore('modalStore', {
                 cancelFn: () => {},
                 showInput: false,
                 inputValue: '',
-                inputPlaceholder: '请输入内容' // 🔥 优化：动态占位符
+                inputPlaceholder: '请输入内容', // 🔥 优化：动态占位符
+                variant: 'default', // default | delete-session
+                confirmText: '确定',
+                cancelText: '取消'
             },
             // 👇 核心修改：重构contextMenu的position结构，支持左上+左下两个坐标
             // modalStore 中的 contextMenu 结构修改
@@ -199,8 +203,20 @@ export const useModalStore = defineStore('modalStore', {
          */
         showOverlay(dom, item) {
             const overlay = this.pageModals.ChatListPage.overlay;
-            overlay.dom = dom; // 🔥 把你传的 dom 存起来
+            const bubbleEl = dom?.classList?.contains('message-bubble')
+                ? dom
+                : (dom?.querySelector?.('.message-bubble') || dom);
+            const rect = bubbleEl?.getBoundingClientRect?.();
+            overlay.dom = bubbleEl; // 🔥 把你传的 dom 存起来（统一成气泡本体）
             overlay.item = item;
+            overlay.anchor = rect ? {
+                top: rect.top,
+                bottom: rect.bottom,
+                left: rect.left,
+                right: rect.right,
+                width: rect.width,
+                height: rect.height,
+            } : null;
             overlay.visible = true;
         },
 
@@ -212,9 +228,9 @@ export const useModalStore = defineStore('modalStore', {
             overlay.visible = false;
             overlay.dom = null;
             overlay.item = null;
+            overlay.anchor = null;
 
-            // 同步关闭显示出的消息选项
-            this.hideMessageOptionMenu()
+            // 菜单由 ChoosedMessageOverlay 在退出动画结束后关闭，保证下拉框能淡出
             console.log('全屏Overlay已隐藏');
         },
 
@@ -249,7 +265,8 @@ export const useModalStore = defineStore('modalStore', {
             confirmFn = () => {},
             cancelFn = () => {},
             showInput = false,
-            inputPlaceholder = '请输入内容' // 🔥 新增：动态占位符
+            inputPlaceholder = '请输入内容', // 🔥 新增：动态占位符
+            options = {}
         ) {
             const modal = this.componentModals.ConfirmModal;
             modal.title = title;
@@ -260,6 +277,9 @@ export const useModalStore = defineStore('modalStore', {
             modal.showInput = showInput;
             modal.inputPlaceholder = inputPlaceholder; // 🔥 赋值
             modal.inputValue = '';
+            modal.variant = options.variant || 'default';
+            modal.confirmText = options.confirmText || '确定';
+            modal.cancelText = options.cancelText || '取消';
         },
 
         // ConfirmModal 专用：隐藏弹窗
@@ -271,6 +291,9 @@ export const useModalStore = defineStore('modalStore', {
             modal.showInput = false;
             modal.inputValue = '';
             modal.message = ''; // 🔥 补充：清空消息
+            modal.variant = 'default';
+            modal.confirmText = '确定';
+            modal.cancelText = '取消';
         },
 
         // ========== 通用方法（适配Visible大写规范） ==========

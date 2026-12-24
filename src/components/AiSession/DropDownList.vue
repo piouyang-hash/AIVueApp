@@ -25,7 +25,12 @@
             class="slide-bottom-action-session"
             :style="{ pointerEvents: activeSessionUuid === session.sessionUuid ? 'auto' : 'none' }"
         >
-          <div class="action-btn delete-btn" @click.stop="handleDeleteSession(session)">
+          <div
+              class="action-btn delete-btn"
+              :class="{ 'delete-btn--disabled': isSystemSession(session) }"
+              :aria-disabled="isSystemSession(session)"
+              @click.stop="handleDeleteSession(session)"
+          >
             <span class="btn-text">删除</span>
           </div>
           <div class="action-btn top-btn" @click.stop="handleTopSession(session)">
@@ -62,7 +67,7 @@
 </template>
 
 <script setup>
-import {sortChatList} from "@/utils/softSession.js";
+import {sortChatList, isSystemSession} from "@/utils/softSession.js";
 import {useRouter} from 'vue-router'
 import {ref} from "vue";
 import { useModalStore } from '@/stores/modalStore'
@@ -243,12 +248,21 @@ const handleTopSession = async (session) => {
 
 // 删除会话（使用项目 confirm 模态框 + 对接示例逻辑）
 const handleDeleteSession = (session) => {
+  if (isSystemSession(session)) {
+    ElMessage({
+      message: '初始会话不给删除',
+      type: 'warning',
+      duration: 3000
+    });
+    closeSessionSlide();
+    return;
+  }
   const sessionUuid = session.sessionUuid
 
   // 打开项目确认弹窗（参数顺序对齐版）
   modalStore.showConfirmModal(
-      "确认删除该会话吗？",  // 1. title 标题 ✔️
-      "",                  // 2. message 提示文本（填空即可，也可以写提示语） ✔️
+      "删除后，该对话将不可恢复",  // 1. title 标题 ✔️
+      "由该对话生成的分享链接也将失效", // 2. message 提示文本 ✔️
       async () => {        // 3. confirmFn 确认函数 ✔️
         try {
           // 1. 调用后端删除接口
@@ -269,6 +283,13 @@ const handleDeleteSession = (session) => {
       () => {              // 4. cancelFn 取消函数 ✔️
         closeSessionSlide()
         console.log('用户取消删除会话')
+      },
+      false,
+      '请输入内容',
+      {
+        variant: 'delete-session',
+        confirmText: '删除该对话',
+        cancelText: '取消'
       }
   )
 
@@ -430,6 +451,14 @@ const formatMarkdownText = (text) => {
 /* 删除按钮：使用全局深灰警示色 */
 .delete-btn {
   background: var(--accent-color);
+}
+
+/* 系统会话的删除按钮：置灰，点击只提示不可删除 */
+.delete-btn--disabled {
+  background: var(--gray-300);
+  color: var(--gray-500);
+  opacity: 0.75;
+  cursor: not-allowed;
 }
 
 .btn-text {

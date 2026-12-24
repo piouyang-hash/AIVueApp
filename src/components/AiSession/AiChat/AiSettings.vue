@@ -71,9 +71,11 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useModalStore } from '@/stores/modalStore'
 
 // 1. 初始化路由实例
 const router = useRouter()
+const modalStore = useModalStore()
 
 // 2. 响应式数据
 const showMoreMenu = ref(false)
@@ -167,7 +169,7 @@ const handleMoreMenuClick = (handleKey) => {
   const actionMap = {
     clearCache: () => console.log('点击清除缓存'),
     checkUpdate: () => console.log('点击检查更新'),
-    logout: () => console.log('点击退出登录')
+    logout: () => modalStore.openQuitLoginModal()
   }
   // 执行对应操作（不存在的key做容错）
   actionMap[handleKey]?.()

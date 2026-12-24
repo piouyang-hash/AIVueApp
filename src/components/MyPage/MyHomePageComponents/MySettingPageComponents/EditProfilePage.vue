@@ -73,7 +73,7 @@
 
 <script setup>
 // 关键：先导入本地默认头像（解决直接写路径不生效的坑）
-import defaultAvatar from '@/static/images/avatar-default.png';
+import defaultAvatar from '@/static/images/avatar-default.webp';
 import { useRouter } from 'vue-router'
 import {ref, onMounted, reactive} from 'vue'
 import { useUserStore } from '@/stores/user' // 导入Pinia的user store

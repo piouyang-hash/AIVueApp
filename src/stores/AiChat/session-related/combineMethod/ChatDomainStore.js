@@ -77,10 +77,9 @@ export const useChatDomainStore = defineStore('chatDomain', () => {
             baseSessionStore.currentSessionUuid = ''
         }
 
-        // 3. 清理该会话对应的消息数据（避免内存冗余）
-        if (aiMessageStore.sessionMessages[sessionUuid]) {
-            delete aiMessageStore.sessionMessages[sessionUuid]
-        }
+        // 3. 清理该会话对应的消息、流式和等待缓存（避免内存冗余）
+        aiMessageStore.clearSessionCache(sessionUuid)
+        baseSessionStore.removeSessionLastMessage(sessionUuid)
 
         // 4. 清理该会话对应的输入框配置数据
         if (aiChatInputConfigStore.sessionInputConfig[sessionUuid]) {

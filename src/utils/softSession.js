@@ -4,6 +4,17 @@
  */
 
 /**
+ * 判断是否为系统级会话（系统会话不允许删除）
+ * 兼容后端返回枚举字符串（SYSTEM）以及数字/布尔标记
+ * @param {Object} session - 会话对象
+ * @returns {boolean}
+ */
+export function isSystemSession(session) {
+    const value = session?.isSystemSession
+    return value === 'SYSTEM' || value === 1 || value === '1' || value === true
+}
+
+/**
  * 🔥 核心1：获取会话排序权重等级（抽离独立函数）
  * @param {Object} item - 会话对象
  * @returns {Number} 排序权重（数字越小越靠前）

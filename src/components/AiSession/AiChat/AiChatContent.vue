@@ -270,20 +270,26 @@ const scrollToBottom = () => {
   })
 }
 
-// ========== 7. 监听用户消息变化 → 自动滚动 ==========
+// ========== 7. 监听当前会话新增用户等待消息 → 自动滚动 ==========
+// waitingUserMessage 是按 sessionUuid/taskId 组织的对象，没有 length；
+// 只有当前会话新增用户消息时滚动，AI 流式消息更新不触发滚动
+const currentSessionWaitingUserCount = computed(() => {
+  const sessionUuid = baseSessionStore.currentSessionUuid
+  if (!sessionUuid) return 0
+  const sessionWaitingMap = aiMessageStore.waitingUserMessage?.[sessionUuid]
+  return sessionWaitingMap ? Object.keys(sessionWaitingMap).length : 0
+})
+
 watch(
-    // 🔥 只监听 消息数组的长度
-    () => aiMessageStore.waitingUserMessage.length,
-    (newLength, oldLength) => {
-      // 只有 新长度 > 旧长度（新增消息）时，才滚动
-      if (newLength > oldLength) {
+    [() => baseSessionStore.currentSessionUuid, currentSessionWaitingUserCount],
+    ([newSessionUuid, newCount], [oldSessionUuid, oldCount]) => {
+      // 仅同一会话内用户消息数量增加时滚动，避免切换会话或消息回写时误触发
+      if (newSessionUuid === oldSessionUuid && newCount > oldCount) {
         scrollToBottom()
       }
-      // 长度减少/不变 → 不执行任何操作
     },
     {
-      flush: 'post' // 等待DOM更新后滚动
-      // 🔥 不需要 deep: true 了！大幅提升性能
+      flush: 'post' // 等待 DOM 更新后滚动
     }
 )
 

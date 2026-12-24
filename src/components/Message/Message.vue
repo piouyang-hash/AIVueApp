@@ -23,15 +23,9 @@
 </template>
 
 <script setup>
-import { ref, onUnmounted, nextTick } from 'vue'
-// 引入你封装好的测试接口API
-// 引入WebSocket工具类（你之前的多实例版本）
-import WebSocketClient from '@/utils/websocketUtil'
-import {parseChatChunk, testAsyncStream} from "@/services/ai_chat.service.js";
-
-// 配置项
-const BASE_URL = 'http://localhost:8086'
-const WS_URL = 'ws://localhost:8086/ai/chat/stream'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import {parseChatChunk, sendChatMessage} from "@/services/ai_chat.service.js";
+import {useWebSocketConnectionStore} from "@/stores/websocket-connection.js";
 
 // 业务数据
 const userMessage = ref('')
@@ -40,17 +34,69 @@ const loading = ref(false)
 const connectStatus = ref('')
 const messageBoxRef = ref(null)
 
-// 双ID
+const wsConnStore = useWebSocketConnectionStore()
+
+// 当前会话 / 任务ID
 let sessionUuid = ''
 let taskId = ''
-let currentWsClient = null
 
-// 发送消息（核心：替换为封装API，删除原生fetch）
+// 全局 WebSocket 消息分发（复用登录后建立的唯一长连接，不再自己连 8086）
+const handleWsMessage = (rawData) => {
+  if (!taskId) return
+  let data = null
+  try {
+    data = JSON.parse(rawData)
+  } catch (e) {
+    return
+  }
+  if (data.msgType !== 'AI_PUSH' || !data.message) return
+
+  parseChatChunk(
+      data.message,
+      // 首帧元数据
+      (chunkSessionUuid, meta) => {
+        if (chunkSessionUuid !== sessionUuid) return
+        if (meta?.taskId && meta.taskId !== taskId) return
+        if (meta.aiReplyContent) {
+          aiReply.value += meta.aiReplyContent
+          nextTick(() => {
+            if (messageBoxRef.value) messageBoxRef.value.scrollTop = messageBoxRef.value.scrollHeight
+          })
+        }
+      },
+      // 文本帧
+      (chunkSessionUuid, content) => {
+        if (chunkSessionUuid !== sessionUuid) return
+        if (content?.taskId && content.taskId !== taskId) return
+        aiReply.value += content.aiReplyContent || ''
+        nextTick(() => {
+          if (messageBoxRef.value) messageBoxRef.value.scrollTop = messageBoxRef.value.scrollHeight
+        })
+      },
+      // 结束帧
+      (chunkSessionUuid, endTaskId) => {
+        if (chunkSessionUuid !== sessionUuid || endTaskId !== taskId) return
+        connectStatus.value = '✅ 回复完成'
+        loading.value = false
+      },
+      // 错误帧
+      (chunkSessionUuid, errorContent) => {
+        if (chunkSessionUuid !== sessionUuid) return
+        if (errorContent?.taskId && errorContent.taskId !== taskId) return
+        connectStatus.value = `❌ AI生成失败：${errorContent?.errorMsg || '未知错误'}`
+        loading.value = false
+        console.error('AI 生成错误：', errorContent)
+      },
+      // 解析异常
+      (err) => console.warn('WebSocket消息解析失败', err)
+  )
+}
+
+// 发送消息
 const sendMessage = async () => {
   if (!userMessage.value.trim()) return
   const msg = userMessage.value.trim()
 
-  // 🔥 必须传：前端持有的会话UUID（固定/生成都可以）
   const frontSessionUuid = "3b9e4f9a-8346-4b0f-9d1e-8f7c6a5b4d3e"
 
   aiReply.value = ''
@@ -58,17 +104,12 @@ const sendMessage = async () => {
   connectStatus.value = '正在启动 AI 任务...'
 
   try {
-    // ==============================================
-    // 🔥 🔥 🔥 核心替换：用封装API替代原生fetch
-    // ==============================================
-    const result = await testAsyncStream(msg, frontSessionUuid);
-
-        // 拆分 会话ID:任务ID
-        [sessionUuid, taskId] = result.split(':')
-
-    connectStatus.value = '任务已启动，连接 WebSocket...'
-    connectAiWebSocket()
-
+    const result = await sendChatMessage(msg, frontSessionUuid)
+    const parts = String(result || '').split(':')
+    sessionUuid = parts[0] || frontSessionUuid
+    taskId = parts[1] || ''
+    if (!taskId) throw new Error('后端未返回 taskId')
+    connectStatus.value = '任务已启动，等待 AI 回复...'
   } catch (err) {
     connectStatus.value = '请求失败，请重试！'
     loading.value = false
@@ -76,73 +117,12 @@ const sendMessage = async () => {
   }
 }
 
-// 连接WebSocket（你之前的多实例版本，保持不变）
-const connectAiWebSocket = () => {
-  if (currentWsClient) {
-    currentWsClient.close()
-  }
-
-  currentWsClient = new WebSocketClient({
-    reconnectInterval: 3000,
-    maxReconnectTimes: 10
-  })
-
-  const fullWsUrl = `${WS_URL}?sessionUuid=${sessionUuid}&taskId=${taskId}`
-  currentWsClient.setWsUrl(fullWsUrl)
-
-  currentWsClient.on({
-    open: () => {
-      connectStatus.value = '✅ 连接成功，接收 AI 流式回复...'
-      loading.value = false
-    },
-    // 2. 核心：使用 parseChatChunk 解析 WebSocket 消息
-    message: (rawData) => {
-      parseChatChunk(
-          rawData,
-          // 回调1：首帧元数据（你之前的逻辑）
-          (meta) => {
-            console.log('收到首帧元数据', meta);
-            // 核心：把首帧里的AI回复内容拼接到页面
-            if (meta.aiReplyContent) {
-              aiReply.value += meta.aiReplyContent;
-              nextTick(() => {
-                messageBoxRef.value.scrollTop = messageBoxRef.value.scrollHeight;
-              });
-            }
-          },
-          // 普通文本帧（后续内容正常拼接）
-          (text) => {
-            aiReply.value += text;
-            nextTick(() => {
-              messageBoxRef.value.scrollTop = messageBoxRef.value.scrollHeight;
-            });
-          },
-          // 回调3：结束帧（替换原来的 [DONE]）
-          () => {
-            connectStatus.value = '✅ 回复完成'
-            loading.value = false
-          },
-          // 回调4：解析错误
-          (err) => {
-            console.warn('WebSocket消息解析失败', err)
-          }
-      )
-    },
-    close: () => {
-      connectStatus.value = '🔌 连接已断开'
-      loading.value = false
-    },
-    error: () => {
-      connectStatus.value = '❌ 连接失败'
-      loading.value = false
-    }
-  })
-
-  currentWsClient.connect()
-}
+onMounted(() => {
+  wsConnStore.subscribeMessage(handleWsMessage)
+})
 
 onUnmounted(() => {
-  if (currentWsClient) currentWsClient.close()
+  wsConnStore.unsubscribeMessage(handleWsMessage)
 })
 </script>
 

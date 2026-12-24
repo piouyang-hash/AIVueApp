@@ -50,7 +50,15 @@ export const useWebSocketConnectionStore = defineStore('websocketConnection', {
 
         // ===================== 3. 业务层订阅消息（心跳、AI都可订阅） =====================
         subscribeMessage(listener) {
-            this.messageListeners.push(listener);
+            if (typeof listener !== 'function') return;
+            if (!this.messageListeners.includes(listener)) {
+                this.messageListeners.push(listener);
+            }
+        },
+
+        // 取消订阅（页面卸载时调用，避免监听器越积越多）
+        unsubscribeMessage(listener) {
+            this.messageListeners = this.messageListeners.filter(item => item !== listener);
         },
 
         // ===================== 内部：消息分发 =====================

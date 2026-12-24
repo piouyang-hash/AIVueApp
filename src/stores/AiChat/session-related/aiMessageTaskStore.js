@@ -97,6 +97,12 @@ export const useAiMessageTaskStore = defineStore('aiMessageTask', () => {
         console.log('查找到的任务:', task);
 
         if (task) {
+            // 后端AI异常会先发错误帧再发END帧：error 是终态，不能被后续 finished 覆盖
+            if (task.status === 'error' && status === 'finished') {
+                console.log('⚠️ 任务已是 error 状态，忽略后续 finished 帧:', taskId);
+                console.log('=== 更新任务状态结束 ===\n');
+                return;
+            }
             console.log('✅ 找到任务，原状态：', task.status, '，即将更新为：', status);
             task.status = status;
             console.log('✅ 任务状态更新完成！最终任务：', task);

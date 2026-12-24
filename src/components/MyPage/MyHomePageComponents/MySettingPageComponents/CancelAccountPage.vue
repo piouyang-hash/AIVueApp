@@ -49,6 +49,7 @@ import { useToastStore } from '@/stores/toastStore'
 import PageHeader from '@/components/Tiny/PageHeader.vue'
 import {cancelAccount} from "@/api/auth/user-action/action.api.js";
 import MyPageLayout from "@/components/MyPage/MyPageLayout.vue";
+import { resetChatCaches } from "@/services/auth.service.js";
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -107,6 +108,7 @@ const handleConfirm = async () => {
       // 清理本地状态（即使后端成功，也应退出登录）
       localStorage.removeItem('token')
       userStore.$reset()
+      resetChatCaches()
 
       // 跳转到登录页
       setTimeout(() => {

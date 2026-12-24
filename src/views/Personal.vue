@@ -25,8 +25,12 @@ import AppFooterNav from "@/components/AppFooterNav.vue";
 <style scoped>
 /* 🔥 根布局：占满整个屏幕，垂直弹性布局 */
 .personal-layout {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  position: fixed;
+  top: var(--app-top, 0px);
+  left: 0;
+  right: 0;
+  height: var(--app-height, 100dvh);
   display: flex;
   flex-direction: column;
   overflow: hidden; /* 禁止全局页面滚动 */
@@ -35,6 +39,7 @@ import AppFooterNav from "@/components/AppFooterNav.vue";
 /* 🔥 页面容器：自动填充除底部栏外的所有空间，内部独立滚动 */
 .page-container {
   flex: 1;
+  min-height: 0;
   overflow-y: auto; /* 只有这里会滚动，滚动条永远不碰到底部栏 */
 }
 

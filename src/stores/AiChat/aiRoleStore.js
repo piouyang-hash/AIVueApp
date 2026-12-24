@@ -34,6 +34,14 @@ export const useAiRoleStore = defineStore('aiRole', () => {
         currentRoleId.value = roleId
     }
 
+    // 清理角色缓存（退出登录/切换账号时用）
+    const resetRoleStore = () => {
+        aiRoleList.value = []
+        currentRoleId.value = null
+        expandedRoleId.value = null
+        console.log('✅ 已清空 AI 角色缓存')
+    }
+
     // 🔥 新增：切换角色展开/收起（核心方法）
     const toggleExpandRole = (roleId) => {
         // ✅ 修复2：ref 变量判断必须加 .value
@@ -51,5 +59,6 @@ export const useAiRoleStore = defineStore('aiRole', () => {
         fetchMyAiRoleList,
         setCurrentRoleId,
         toggleExpandRole,
+        resetRoleStore,
     }
 })

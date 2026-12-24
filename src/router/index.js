@@ -21,7 +21,7 @@ const ChangeEmailPage = () => import('@/components/MyPage/MyHomePageComponents/M
 const CancelAccountPage = () => import('@/components/MyPage/MyHomePageComponents/MySettingPageComponents/CancelAccountPage.vue');
 const MyHelpCenter = () => import('@/components/MyPage/MyHomePageComponents/MyHelpCenter.vue');
 const CollectionPage = () => import('@/components/MyPage/MyHomePageComponents/CollectionPage.vue');
-const LoginPage = () => import('@/components/MyPage/LoginPage.vue');
+// 旧版个人中心登录页已废弃（LoginPage.deprecated.vue），不再引入；旧路由重定向至 HomeLoginPage
 const RegisterPage = () => import('@/components/MyPage/RegisterPage.vue');
 const ForgetPassword = () => import('@/components/MyPage/ForgetPassword.vue');
 const FeedbackPage = () => import('@/components/MyPage/MyHomePageComponents/FeedbackPage.vue');
@@ -389,12 +389,14 @@ const routes = [
                 meta: { requiresAuth: true, branch: 'MyPage' } // 新增 branch: MyPage
             },
             {
+                // 已废弃：旧版个人中心登录页，保留旧地址并重定向到当前登录页
                 path: 'my/login',
                 name: 'LoginPage',
-                component: LoginPage,
+                redirect: { name: 'HomeLoginPage' },
                 meta: {
                     title: '用户登录',
                     requiresAuth: false,
+                    deprecated: true,
                     branch: 'MyPage' // 新增 branch: MyPage
                 }
             },
@@ -434,8 +436,8 @@ router.beforeEach((to, from, next) => {
     const pageStore = usePageStore()  // 获取页面状态 store
 
     // 🌟 核心修改：从路径判断改为路由名称判断
-    // 登录页：name === 'LoginPage'
-    const isLoginPage = to.name === 'LoginPage'
+    // 登录页：name === 'HomeLoginPage'
+    const isLoginPage = to.name === 'HomeLoginPage'
     // 注册页：name === 'MyRegister'
     const isRegisterPage = to.name === 'MyRegister'
     // 忘记密码页：新增判断（对应 name: 'ForgetPassword'）

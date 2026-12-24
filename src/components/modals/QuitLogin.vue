@@ -1,8 +1,8 @@
 <template>
   <teleport to="body">
     <Transition name="modal">
-      <!-- 绑定SettingsPage下的QuitLogin.Visible -->
-      <div v-show="modalStore.SettingsPage.QuitLogin.Visible" class="modal-overlay" @click="handleClose">
+      <!-- 绑定 MyPage 下的 QuitLogin.Visible -->
+      <div v-show="modalStore.pageModals.MyPage.QuitLogin.Visible" class="modal-overlay" @click="handleClose">
         <div class="modal-container">
           <!-- 弹窗内容 -->
           <div class="modal-content">
@@ -62,7 +62,7 @@ const handleConfirm = async () => {
   await performLogout()
 
   // 3. 跳转到登录页（路由逻辑移到组件中）
-  router.push({ name: 'LoginPage' })
+  await router.replace({ name: 'HomeLoginPage' })
 
   // 4. 显示成功提示
   toast.show('已退出登录', 'success')

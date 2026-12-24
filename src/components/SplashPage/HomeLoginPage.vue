@@ -106,7 +106,7 @@ import { useToastStore } from '@/stores/toastStore'
 import { loginService } from "@/services/auth.service.js";
 import { initWebSocketService } from '@/services/heartbeat.service.js'
 
-import bgImage from '@/static/images/FirstL.jpeg';
+import bgImage from '@/static/images/FirstL.webp';
 
 // 初始化路由和toast
 const router = useRouter()
@@ -437,6 +437,15 @@ onMounted(() => {
 .password-input-wrapper {
   position: relative;
   width: 100%;
+}
+
+/* 密码框：给右侧眼睛按钮留位置，并收紧密码点的间距，保证 20 位能全部显示 */
+.input-group input[type="password"].form-input {
+  padding-right: 44px;
+}
+
+.input-group input[type="password"].form-input:not(:placeholder-shown) {
+  letter-spacing: -2px;
 }
 
 .password-input-icon {

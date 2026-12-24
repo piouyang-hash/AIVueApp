@@ -57,7 +57,7 @@ const sortedMessages = computed(() => {
   const sorted = [...messages].sort((a, b) => {
     const timeA = Number(a.sortTimestamp) || 0
     const timeB = Number(b.sortTimestamp) || 0
-    return timeA - timeA // 升序：旧消息在上，新消息在下
+    return timeA - timeB // 升序：旧消息在上，新消息在下
   })
 
   // 排序后给每条消息添加 index

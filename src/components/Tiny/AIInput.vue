@@ -100,9 +100,9 @@ const inputHeightProxy = computed(() => {
   return aiChatInputConfigStore.currentInputConfig.inputHeight
 })
 
-// 打开附件弹窗（不变）
+// 打开/关闭附件弹窗
 const openAttachModalHandler = () => {
-  modalStore.componentModals.attachSelectModal.visible = true
+  modalStore.componentModals.attachSelectModal.visible = !modalStore.componentModals.attachSelectModal.visible
 }
 
 // ==============================================

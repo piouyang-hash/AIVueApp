@@ -84,9 +84,9 @@ const inputHeightProxy = computed(() => {
   return aiChatInputConfigStore.currentInputConfig.inputHeight
 })
 
-// 打开附件弹窗
+// 打开/关闭附件弹窗
 const openAttachModalHandler = () => {
-  modalStore.componentModals.attachSelectModal.visible = true
+  modalStore.componentModals.attachSelectModal.visible = !modalStore.componentModals.attachSelectModal.visible
 }
 
 // ==============================================
@@ -284,5 +284,12 @@ const handleSendMessage = (e) => {
 
 .send-icon {
   flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  /* iOS Safari 输入框字号小于 16px 会自动放大页面，影响键盘适配 */
+  .input-box {
+    font-size: 16px;
+  }
 }
 </style>

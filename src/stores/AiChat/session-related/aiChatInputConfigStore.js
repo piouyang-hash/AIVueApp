@@ -48,11 +48,18 @@ export const useAiChatInputConfigStore = defineStore('aiChatInputConfig', () => 
         }
     })
 
+    // 清理全部会话输入框草稿（退出登录/切换账号时用）
+    const resetAllInputConfig = () => {
+        sessionInputConfig.value = {}
+        console.log('✅ 已清空会话输入框缓存')
+    }
+
     return {
         BASE_HEIGHT,
         sessionInputConfig,
         currentInputConfig,
         setCurrentSessionInput,
-        resetCurrentSessionInput
+        resetCurrentSessionInput,
+        resetAllInputConfig
     }
 })

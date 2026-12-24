@@ -27,19 +27,6 @@
 
       <!-- 修改为 → 包裹图标容器 -->
       <div class="header-icons">
-        <SvgIcon
-            v-if="(aiMessageStore.sessionMessages[baseSessionStore.currentSessionUuid] || []).length > 0"
-            icon-class="add-icon"
-            size="1.5rem"
-            className="icon"
-            @click="handleAddIconClick"
-            color="var(--text-tertiary)"
-        />
-        <meridian-vein
-            v-if="(aiMessageStore.sessionMessages[baseSessionStore.currentSessionUuid] || []).length > 0"
-            :width="30"
-            :height="30"
-        />
         <heart-beat />
       </div>
     </header>
@@ -59,15 +46,14 @@
 </template>
 
 <script setup>
-import {computed, nextTick, ref} from 'vue'
+import {computed, ref} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 // 导入资源（仅保留顶部导航/输入框相关）
 import BackIcon from '@/static/icons/back.svg'
 import HeartBeat from "@/components/AiSession/AiChat/heart-beat.vue";
-import MeridianVein from "@/components/AiSession/AiChat/meridian-vein.vue";
 import AiChatContent from "@/components/AiSession/AiChat/AiChatContent.vue";
 import {
-  testAsyncStream
+  sendChatMessage
 } from "@/services/ai_chat.service.js";
 // 导入自治组件AiChatContent
 import {useBaseSessionStore} from "@/stores/AiChat/baseSessionStore.js";
@@ -122,14 +108,13 @@ const handleAIInputSendMessage = async ({ content, sessionUuid }) => {
     // 🔥 核心：发送消息时 → 仅激活当前会话（关闭所有其他）
     baseSessionStore.activateOnlyOneSession(sessionUuid)
 
-    await nextTick(() => aiChatContentRef.value?.scrollToBottom())
-
     // 1. 获取任务ID（后端返回：sessionUuid:taskId:userMessageId）
-    const uniqueKey = await testAsyncStream(content, sessionUuid)
+    const uniqueKey = await sendChatMessage(content, sessionUuid)
     // 拆分出三个参数：会话ID、任务ID、用户消息ID
     const [resSessionUuid, taskId, userMessageId] = uniqueKey.split(':')
 
     // 核心：将 messageId 传给创建等待消息的方法
+    // 创建后由 AiChatContent 监听当前会话用户消息数量增加并滚到底部
     aiMessageStore.createUserWaitingMessage(sessionUuid, content, taskId, userMessageId)
 
     // 2. 保存任务
@@ -146,11 +131,6 @@ const handleAIInputSendMessage = async ({ content, sessionUuid }) => {
 const handleBack = () => {
   router.push({ name: 'ChatListPage' })
 }
-
-// 顶部add-icon点击事件
-const handleAddIconClick = () => {
-  console.log('点击了add-icon图标');
-};
 
 // 可选：接收AiChatContent组件的头像点击事件（按需扩展）
 const handleAvatarClick = ({ item, index }) => {
@@ -174,7 +154,7 @@ const handleInitComplete = () => {
 /* 保留原有的非输入框样式 */
 .ai-chat-container {
   width: 100%;
-  height: 100vh;
+  height: var(--app-height, 100dvh);
   max-width: 100%;
   background-color: var(--bg-color);
   display: flex;

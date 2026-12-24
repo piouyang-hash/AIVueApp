@@ -5,13 +5,16 @@ import router from '@/router/index.js'
 import {APP_CONSTANTS} from "@/api/constants/appType.js";
 import {useAiSoftwareConfigStore} from "@/stores/aiSoftwareConfig.js";
 import {pollUserProfileUntilSuccess} from "@/services/user.action.service.js";
+import { useBaseSessionStore } from '@/stores/AiChat/baseSessionStore.js'
+import { useAiMessageStore } from '@/stores/AiChat/session-related/aiMessageStore.js'
+import { useAiMessageTaskStore } from '@/stores/AiChat/session-related/aiMessageTaskStore.js'
+import { useAiRoleStore } from '@/stores/AiChat/aiRoleStore.js'
+import { useAiChatInputConfigStore } from '@/stores/AiChat/session-related/aiChatInputConfigStore.js'
 
-// 获取userStore实例
-const userStore = useUserStore()
-const useAiConfig = useAiSoftwareConfigStore()
-import { useDelayTaskStore } from '@/stores/useDelayTaskStore' // 引入你的延迟任务Store
+// 注意：Pinia 实例只能在组件 setup 或函数调用时获取；
+// 不能在模块顶层调用 useUserStore()，否则 App 启动时会在 app.use(pinia) 之前执行并直接崩掉。
+import { useDelayTaskStore } from '@/stores/useDelayTaskStore'
 //  ===================== 常量 =====================
-const delayTaskStore = useDelayTaskStore();
 // 内部提前刷新时间（毫秒，唯一配置项）
 const PRE_REFRESH_TIME = 60 * 1000;
 
@@ -23,6 +26,9 @@ const PRE_REFRESH_TIME = 60 * 1000;
  * @returns {Promise<Object>} 登录结果（含loginResult）
  */
 export const loginService = async (email, password, rememberMe = false) => { // 保持两个参数，组件调用不变！
+    const userStore = useUserStore()
+    const useAiConfig = useAiSoftwareConfigStore()
+    const delayTaskStore = useDelayTaskStore()
     try {
         console.log(rememberMe)
         // 1. 内部组装LoginDTO：自动补充appType，组件完全无感知
@@ -48,6 +54,8 @@ export const loginService = async (email, password, rememberMe = false) => { // 
             userStore.setToken(token);
             userStore.setUserId(userId);
             userStore.setUserInfo(profile);
+            // 登录成功先清理上一个账号可能残留的聊天缓存
+            resetChatCaches();
 
             // ===================== 【核心新增】存储双Token到Pinia =====================
             userStore.setRememberMe(rememberMe);
@@ -163,16 +171,27 @@ export async function refreshUserToken() {
     }
 }
 
+// 统一的聊天本地缓存清理：退出登录、切换账号、重新登录时调用
+export function resetChatCaches() {
+    useBaseSessionStore().resetSessionStore()
+    useAiMessageStore().resetAllCache()
+    useAiMessageTaskStore().clearAllSessionTasks()
+    useAiRoleStore().resetRoleStore()
+    useAiChatInputConfigStore().resetAllInputConfig()
+}
+
 /**
  * 退出登录服务
  */
 // 独立的退出登录函数（简化版）
 export async function performLogout() {
     const userStore = useUserStore()
+    const delayTaskStore = useDelayTaskStore()
+    const refreshToken = userStore.refreshTokenVO?.refreshToken
 
     try {
-        // 调用后端退出接口（即使失败也不影响本地退出）
-        await logout()
+        // 调用后端退出接口（AccessToken + RefreshToken 一并吊销；即使失败也不影响本地退出）
+        await logout(refreshToken)
         console.log('✅ 后端退出接口调用成功')
     } catch (error) {
         // 简化错误提示，不中断流程
@@ -185,6 +204,7 @@ export async function performLogout() {
 
     // 无论接口是否成功，都清理本地状态
     userStore.$reset()
+    resetChatCaches()
 }
 
 /**

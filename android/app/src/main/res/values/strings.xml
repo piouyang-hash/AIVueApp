@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MengYa</string>
+    <string name="title_activity_main">MengYa</string>
+    <string name="package_name">com.mengya.app</string>
+    <string name="custom_url_scheme">com.mengya.app</string>
+</resources>

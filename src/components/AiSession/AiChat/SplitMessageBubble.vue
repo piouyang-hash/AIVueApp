@@ -6,8 +6,7 @@
       :class="[
       item.role === 'USER' ? 'user-message' : 'ai-message',
       {
-        'long-press': activeMessageId === getActiveId(item) && isLongPressing,
-        'restore': activeMessageId === getActiveId(item) && isRestoring,
+        'long-press': activeMessageId === getActiveId(item) && isPressing,
         'active': activeMessageId === getActiveId(item)
       }
     ]"
@@ -30,11 +29,11 @@
     <div
         ref="bubbleRef"
         class="message-bubble"
-        @touchstart="onTouchStart($event, item)"
-        @touchmove="onTouchMove"
-        @touchend="onTouchEnd"
-        @mousedown="onTouchStart($event, item)"
-        @mouseup="onTouchEnd"
+        @pointerdown="onPointerDown($event, item)"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerCancel"
+        @contextmenu.prevent
         @click.stop
     >
       <div class="message-content" style="cursor: pointer">
@@ -54,13 +53,12 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { SERVICE_URLS } from '@/api/constants/serviceUrls'
 import { useAiSoftwareConfigStore } from '@/stores/aiSoftwareConfig'
 import { useModalStore } from '@/stores/modalStore.js'
 import { storeToRefs } from 'pinia'
-import NewMarkdownViewer from '../../NewMarkdownViewer.vue'
 // 🔥 导入你的消息Pinia仓库
 import { useMessageStore } from '@/stores/messageStore'
 import {useBaseSessionStore} from "@/stores/AiChat/baseSessionStore.js";
@@ -150,63 +148,127 @@ const handleAvatarClick = (item, index) => {
   emit('avatar-click', { item, index })
 }
 
-// 7. 长按交互状态（完全保留原有逻辑）
-const isLongPressing = ref(false)
-const isRestoring = ref(false)
-const activeId = ref(null)
-const startX = ref(0)
-const startY = ref(0)
-let touchTimer = null
+// 7. 长按交互状态
+// 按下后先短暂确认没有滑动，再持续缩小；缩到接近完成时交给遮罩接续上弹动画
+const isPressing = ref(false)
+const PRESS_FEEDBACK_DELAY = 90
+const LONG_PRESS_DELAY = 340
+const LONG_PRESS_MOVE_TOLERANCE = 10
+const SCROLL_LISTENER_OPTIONS = { capture: true, passive: true }
+let feedbackTimer = null
+let pressTimer = null
+let pressPointerId = null
+let pressStartX = 0
+let pressStartY = 0
+let pressDom = null
+let pressCommitted = false
+let pressActiveId = null
 
-const onTouchStart = (e, item) => {
-  if (modalStore.pageModals.ChatListPage.messageOptionMenu.visible) return
-
-  // 🔥 对齐参考：重置状态
-  isLongPressing.value = false
-  isRestoring.value = false
-  // 🔥 核心：设置全局Pinia长按ID（分片唯一ID）
-  setActiveMessageId(getActiveId(item))
-
-  const dom = e.currentTarget
-  const touch = e.touches ? e.touches[0] : e
-  startX.value = touch.clientX
-  startY.value = touch.clientY
-
-  touchTimer = setTimeout(() => {
-    isLongPressing.value = true
-    setTimeout(() => {
-      isLongPressing.value = false
-      isRestoring.value = true
-      setTimeout(() => {
-        isRestoring.value = false
-        // modalStore.showMessageOptionMenu(dom, item)
-        modalStore.showOverlay(dom, item)
-      }, 200)
-    }, 300)
-  }, 100)
-}
-
-// 触摸滑动（参考代码原版逻辑）
-const onTouchMove = (e) => {
-  if (modalStore.pageModals.ChatListPage.messageOptionMenu.visible) return
-  if (!e.touches) return
-
-  const touch = e.touches[0]
-  const moveX = Math.abs(touch.clientX - startX.value)
-  const moveY = Math.abs(touch.clientY - startY.value)
-
-  if (moveX > 5 || moveY > 5) {
-    clearTimeout(touchTimer)
-    isLongPressing.value = false
-    isRestoring.value = false
+function cancelLongPress(resetActive = true) {
+  if (feedbackTimer) {
+    clearTimeout(feedbackTimer)
+    feedbackTimer = null
+  }
+  if (pressTimer) {
+    clearTimeout(pressTimer)
+    pressTimer = null
+  }
+  window.removeEventListener('scroll', handleScrollCancel, SCROLL_LISTENER_OPTIONS)
+  pressPointerId = null
+  pressCommitted = false
+  pressDom = null
+  isPressing.value = false
+  if (resetActive && pressActiveId !== null) {
+    if (activeMessageId.value === pressActiveId) {
+      setActiveMessageId(null)
+    }
+    pressActiveId = null
   }
 }
 
-// 触摸结束（参考代码原版逻辑）
-const onTouchEnd = () => {
-  clearTimeout(touchTimer)
-  if (modalStore.pageModals.ChatListPage.messageOptionMenu.visible) return
+function commitLongPress(item, activeId) {
+  if (feedbackTimer) {
+    clearTimeout(feedbackTimer)
+    feedbackTimer = null
+  }
+  pressTimer = null
+  pressCommitted = true
+  window.removeEventListener('scroll', handleScrollCancel, SCROLL_LISTENER_OPTIONS)
+  const dom = pressDom
+  pressDom = null
+  pressPointerId = null
+  pressActiveId = null
+  isPressing.value = false
+  if (!dom) return
+
+  // 遮罩读取锚点前先还原未缩放的尺寸，避免按 0.96 的 transform 矩形定位
+  dom.style.transition = 'none'
+  dom.style.transform = 'none'
+  modalStore.showOverlay(dom, item)
+  nextTick(() => {
+    dom.style.removeProperty('transition')
+    dom.style.removeProperty('transform')
+  })
 }
+
+function handleScrollCancel() {
+  cancelLongPress(true)
+}
+
+const onPointerDown = (e, item) => {
+  if (modalStore.pageModals.ChatListPage.messageOptionMenu.visible) return
+  if (modalStore.pageModals.ChatListPage.overlay.visible) return
+  if (e.pointerType === 'mouse' && e.button !== 0) return
+  if (pressPointerId !== null) return
+
+  cancelLongPress(true)
+  const activeId = getActiveId(item)
+  pressPointerId = e.pointerId
+  pressStartX = e.clientX
+  pressStartY = e.clientY
+  pressDom = e.currentTarget
+  pressCommitted = false
+
+  window.addEventListener('scroll', handleScrollCancel, SCROLL_LISTENER_OPTIONS)
+  feedbackTimer = setTimeout(() => {
+    feedbackTimer = null
+    if (pressCommitted) return
+    pressActiveId = activeId
+    setActiveMessageId(activeId)
+    isPressing.value = true
+  }, PRESS_FEEDBACK_DELAY)
+
+  pressTimer = setTimeout(() => {
+    pressTimer = null
+    commitLongPress(item, activeId)
+  }, LONG_PRESS_DELAY)
+}
+
+const onPointerMove = (e) => {
+  if (e.pointerId !== pressPointerId || pressCommitted) return
+
+  const moveX = Math.abs(e.clientX - pressStartX)
+  const moveY = Math.abs(e.clientY - pressStartY)
+  if (moveX > LONG_PRESS_MOVE_TOLERANCE || moveY > LONG_PRESS_MOVE_TOLERANCE) {
+    cancelLongPress(true)
+  }
+}
+
+const onPointerUp = (e) => {
+  if (e.pointerId !== pressPointerId) return
+  if (!pressCommitted) {
+    cancelLongPress(true)
+    return
+  }
+  pressPointerId = null
+}
+
+const onPointerCancel = (e) => {
+  if (e.pointerId !== pressPointerId) return
+  cancelLongPress(true)
+}
+
+onBeforeUnmount(() => cancelLongPress(true))
 </script>
 
 <style scoped>
@@ -217,6 +279,8 @@ const onTouchEnd = () => {
   gap: 12px; /* 头像与气泡的间距 */
   animation: fadeIn 0.25s ease-out; /* 更自然的淡入动画 */
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* AI消息：靠左对齐 */
@@ -254,6 +318,12 @@ const onTouchEnd = () => {
   word-break: break-word;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); /* 更柔和的阴影 */
   max-width: 95%;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transform-origin: center center;
+  transition: transform 140ms ease-out;
 }
 
 /* AI气泡样式：纯白+极简边框 */
@@ -342,35 +412,11 @@ const onTouchEnd = () => {
   z-index: 8888;
 }
 
-/* 长按缩小 */
-@keyframes messageScale {
-  0% {
-    transform: scale(1);
-  }
-  100% {
-    transform: scale(0.9);
-  }
-}
-
-/* 松开还原 */
-@keyframes messageRestore {
-  0% {
-    transform: scale(0.9);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
 /* 仅气泡执行动画 */
 .message-item.long-press .message-bubble {
   z-index: 10000;
-  animation: messageScale 0.15s forwards ease-out;
-}
-
-.message-item.restore .message-bubble {
-  z-index: 10000;
-  animation: messageRestore 0.15s forwards ease-out;
+  transform: scale(0.96);
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 </style>

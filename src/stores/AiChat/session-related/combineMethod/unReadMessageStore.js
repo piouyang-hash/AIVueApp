@@ -5,7 +5,6 @@ import {computed} from 'vue'
 import { useAiSoftwareConfigStore } from '@/stores/aiSoftwareConfig.js'
 import {useAiMessageStore} from "@/stores/AiChat/session-related/aiMessageStore.js";
 import {useBaseSessionStore} from "@/stores/AiChat/baseSessionStore.js";
-import {clearChatSessionUnread} from "@/services/ai_chat.session.service.js";
 
 // 创建会话仓库
 export const useUnReadMessageStore = defineStore('unReadMessage', () => {
@@ -125,7 +124,7 @@ export const useUnReadMessageStore = defineStore('unReadMessage', () => {
         }
     }
 
-    // 🔥 清空指定会话的所有未读（优化版：非0才执行，同步调用接口）
+    // 未读状态目前只在当前会话内存中维护，后端没有单独的未读持久化接口
     const clearSessionUnread = async (sessionUuid) => {
         // 1. 查找目标会话
         const targetSession = baseSessionStore.chatList.find(item => item.sessionUuid === sessionUuid)
@@ -134,8 +133,7 @@ export const useUnReadMessageStore = defineStore('unReadMessage', () => {
             return
         }
 
-        // 👇 只有未读数 > 0 时，才会执行以下逻辑
-        // 2. 原有逻辑：标记所有消息和分段消息为已读
+        // 2. 标记所有消息和分段消息为已读
         const messages = aiMessageStore.mergedSessionMessages[sessionUuid] || []
         messages.forEach(msg => {
             msg.isRead = true
@@ -145,9 +143,6 @@ export const useUnReadMessageStore = defineStore('unReadMessage', () => {
         // 3. 将会话未读数强制置 0
         targetSession.normalUnreadCount = 0
         targetSession.splitUnreadCount = 0
-
-        // 4. ✅ 调用后端接口，同步清空未读状态
-        await clearChatSessionUnread(sessionUuid)
     }
 
     // 暴露所有数据和方法

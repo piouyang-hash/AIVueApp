@@ -42,11 +42,12 @@ export async function refreshUserTokenApi(params) {
     }, 'refresh')
 }
 
-// 新增：退出登录（需携带 token）
-export async function logout() {
+// 退出登录（需携带 access token；refreshToken 放在请求体里，由后端一并拉黑）
+export async function logout(refreshToken) {
     return withAuth(userRequest, {
-        url: '/api/user/logout', // 注意：路径要和后端 @PostMapping 一致
-        method: 'POST' // Spring 的 @PostMapping 对应 POST 请求
+        url: '/api/user/logout',
+        method: 'POST',
+        data: refreshToken ? { refreshToken } : {}
     })
 }
 

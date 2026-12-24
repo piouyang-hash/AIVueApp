@@ -5,7 +5,8 @@
         v-if="modalStore.pageModals.ChatListPage.messageOptionMenu.visible"
         ref="menuRef"
         class="context-menu"
-        :style="{
+        :class="{ 'context-menu--embedded': embedded }"
+        :style="embedded ? undefined : {
         left: finalLeft + 'px',
         top: finalTop + 'px'
       }"
@@ -49,11 +50,19 @@
 import { useModalStore } from '@/stores/modalStore.js'
 import { ref, watch, nextTick, computed, onMounted, onUnmounted } from 'vue'
 import {useAiSoftwareConfigStore} from '@/stores/aiSoftwareConfig'
+import {useMessageStore} from '@/stores/messageStore'
 import { ElMessage } from 'element-plus'
 
 const configStore = useAiSoftwareConfigStore()
 const modalStore = useModalStore()
+const messageStore = useMessageStore()
 const menu = modalStore.pageModals.ChatListPage.messageOptionMenu
+const props = defineProps({
+  embedded: {
+    type: Boolean,
+    default: false
+  }
+})
 
 const menuRef = ref(null)
 const menuHeight = ref(0)
@@ -74,23 +83,33 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
 })
 
+const measure = () => {
+  if (!menuRef.value) return { height: 0, width: 0 }
+  menuHeight.value = menuRef.value.offsetHeight
+  menuWidth.value = menuRef.value.offsetWidth
+  return { height: menuHeight.value, width: menuWidth.value }
+}
+
 watch(
     () => menu.visible,
     (isVisible) => {
       if (isVisible) {
         nextTick(() => {
-          if (menuRef.value) {
-            menuHeight.value = menuRef.value.offsetHeight
-            menuWidth.value = menuRef.value.offsetWidth
-          }
+          measure()
         })
+      } else {
+        menuHeight.value = 0
+        menuWidth.value = 0
       }
     },
     { immediate: true }
 )
 
 defineExpose({
-  menuHeight  // 暴露响应式高度变量
+  menuHeight,  // 暴露响应式高度变量
+  menuWidth,
+  menuEl: menuRef,
+  measure
 })
 
 // 锚点坐标
@@ -237,6 +256,7 @@ const handleMenuClick = async (type) => {
 
   // 关闭消息选项遮罩
   modalStore.hideOverlay()
+  messageStore.setActiveMessageId(null)
 }
 
 // 🔥 新增：选中长条控制
@@ -265,6 +285,17 @@ watch(() => menu.visible, (isVisible) => {
   padding: 6px 0;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 嵌入遮罩层时：回到普通文档流，由外层统一排布消息+菜单 */
+.context-menu.context-menu--embedded {
+  position: static;
+  z-index: auto;
+  flex-shrink: 0;
 }
 
 .menu-item {
@@ -335,5 +366,16 @@ watch(() => menu.visible, (isVisible) => {
 .menu-scale-leave-to {
   transform: scale(0.95);
   opacity: 0;
+}
+
+/* 嵌入遮罩层时由外层 stack 统一做上弹动画，菜单自身不再缩放淡入 */
+.context-menu--embedded.menu-scale-enter-active,
+.context-menu--embedded.menu-scale-leave-active {
+  transition: none;
+}
+.context-menu--embedded.menu-scale-enter-from,
+.context-menu--embedded.menu-scale-leave-to {
+  transform: none;
+  opacity: 1;
 }
 </style>

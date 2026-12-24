@@ -5,6 +5,9 @@ import {getUserNormalSessions} from "@/services/ai_chat.session.service.js";
 
 // 创建会话仓库
 export const useBaseSessionStore = defineStore('baseSession', () => {
+    // 会话列表缓存有效期：超过该时间后，命中缓存时在后台刷新一次
+    const SESSION_LIST_CACHE_TTL = 30 * 1000
+
     // 1. 会话列表（原有）
     const chatList = ref([])
 
@@ -14,29 +17,64 @@ export const useBaseSessionStore = defineStore('baseSession', () => {
     // ✅【你要的新数据结构】会话UUID => 最后一条消息 键值对映射
     const sessionLastMessage = ref({})
 
-    // 原有：获取会话列表
-    // 🔥 修改后：有数据就不请求接口（会话列表）
-    const fetchUserSessions = async () => {
-        // ✅ 修复1：ref 数组判断必须加 .value
-        if (chatList.value && chatList.value.length > 0) {
-            return;
-        }
+    // 会话列表最后一次成功加载时间
+    const sessionListLoadedAt = ref(0)
 
-        const realSessionData = await getUserNormalSessions()
-        chatList.value = realSessionData || []
+    // 同一时间只允许一个列表请求，避免连续进入页面重复发请求
+    let sessionListFetchPromise = null
 
-        // 已填充过最后消息，直接跳过
-        if (Object.keys(sessionLastMessage.value).length > 0) {
-            return;
-        }
+    const applyUserSessions = (realSessionData) => {
+        const list = Array.isArray(realSessionData) ? realSessionData : []
+        chatList.value = list
 
-        // 初始化并赋值最后消息
-        sessionLastMessage.value = {}
-        if (realSessionData?.length) {
-            realSessionData.forEach(item => {
-                sessionLastMessage.value[item.sessionUuid] = item.lastMessageContent
+        const nextLastMessage = {}
+        list.forEach(item => {
+            if (!item?.sessionUuid) return
+            const serverLastMessage = item.lastMessageContent ?? ''
+            const existingLastMessage = sessionLastMessage.value[item.sessionUuid]
+            // 服务端为空时保留本地刚发出的临时内容，其余以服务端为准
+            nextLastMessage[item.sessionUuid] = serverLastMessage || existingLastMessage || ''
+        })
+        sessionLastMessage.value = nextLastMessage
+        sessionListLoadedAt.value = Date.now()
+    }
+
+    // 请求服务端最新会话列表并更新缓存；失败时保留旧列表
+    const refreshUserSessions = () => {
+        if (sessionListFetchPromise) return sessionListFetchPromise
+
+        const requestPromise = getUserNormalSessions()
+            .then(realSessionData => {
+                applyUserSessions(realSessionData)
+                return realSessionData
             })
+            .catch(error => {
+                console.error('获取会话列表失败，保留本地缓存：', error)
+                return null
+            })
+            .finally(() => {
+                sessionListFetchPromise = null
+            })
+
+        sessionListFetchPromise = requestPromise
+        return requestPromise
+    }
+
+    // 原有：获取会话列表
+    // 默认缓存优先：命中直接返回；缓存过期时后台刷新；force=true 时强制等待最新结果
+    const fetchUserSessions = async (options = {}) => {
+        const { force = false } = options
+        const hasCache = Array.isArray(chatList.value) && chatList.value.length > 0
+
+        if (hasCache && !force) {
+            const isStale = Date.now() - sessionListLoadedAt.value > SESSION_LIST_CACHE_TTL
+            if (isStale) {
+                void refreshUserSessions()
+            }
+            return
         }
+
+        await refreshUserSessions()
     }
 
     /**
@@ -54,6 +92,23 @@ export const useBaseSessionStore = defineStore('baseSession', () => {
         // ✅ 修复2：ref 对象赋值必须加 .value
         sessionLastMessage.value[sessionUuid] = content;
     };
+
+    // 删除单个会话的最后消息缓存
+    const removeSessionLastMessage = (sessionUuid) => {
+        if (!sessionUuid) return
+        delete sessionLastMessage.value[sessionUuid]
+        sessionLastMessage.value = { ...sessionLastMessage.value }
+    }
+
+    // 清理全部会话缓存（退出登录/切换账号时用）
+    const resetSessionStore = () => {
+        chatList.value = []
+        currentSessionUuid.value = ''
+        sessionLastMessage.value = {}
+        sessionListLoadedAt.value = 0
+        sessionListFetchPromise = null
+        console.log('✅ 已清空会话列表缓存')
+    }
 
     // 原有：设置当前会话UUID
     const setCurrentSessionUuid = (uuid) => {
@@ -129,9 +184,13 @@ export const useBaseSessionStore = defineStore('baseSession', () => {
         chatList,
         currentSessionUuid,
         sessionLastMessage,
+        sessionListLoadedAt,
         fetchUserSessions,
+        refreshUserSessions,
+        resetSessionStore,
         setCurrentSessionUuid,
         updateSessionLastMessage,
+        removeSessionLastMessage,
         // 🔥 新增导出
         closeAllSessions,
         activateSingleSession,

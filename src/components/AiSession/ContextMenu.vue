@@ -38,7 +38,11 @@
         <span class="menu-text">分享对话</span>
         <span class="menu-icon">↪️</span>
       </div>
-      <div class="menu-item menu-item-danger" @click="handleMenuClick('从对话列表删除')">
+      <div
+          class="menu-item menu-item-danger"
+          :class="{ 'menu-item--disabled': isSystemSession(modalStore.componentModals.contextMenu.currentItem) }"
+          :aria-disabled="isSystemSession(modalStore.componentModals.contextMenu.currentItem)"
+          @click="handleMenuClick('从对话列表删除')">
         <span class="menu-text">从对话列表删除</span>
         <span class="menu-icon">🗑️</span>
       </div>
@@ -51,6 +55,8 @@ import {useModalStore} from '@/stores/modalStore.js'
 import {ref, watch, nextTick, computed, onMounted, onUnmounted} from 'vue'
 import {deleteChatSession, topChatSession, untopChatSession} from "@/services/ai_chat.session.service.js";
 import {useChatDomainStore} from "@/stores/AiChat/session-related/combineMethod/ChatDomainStore.js";
+import {isSystemSession} from "@/utils/softSession.js";
+import {ElMessage} from "element-plus";
 
 const modalStore = useModalStore()
 
@@ -174,6 +180,17 @@ const handleMenuClick = async (label) => {
     return;
   }
 
+  // 系统会话禁止删除
+  if (label === '从对话列表删除' && isSystemSession(currentItem)) {
+    ElMessage({
+      message: '初始会话不给删除',
+      type: 'warning',
+      duration: 3000
+    });
+    modalStore.hideContextMenu();
+    return;
+  }
+
   // 取出会话UUID（你已修改接口用UUID）
   const {sessionUuid} = currentItem;
 
@@ -199,10 +216,10 @@ const handleMenuClick = async (label) => {
 
     // ====================== 【从对话列表删除】逻辑 ======================
     else if (label === '从对话列表删除') {
-      // 打开删除确认弹窗（带恢复提示）
+      // 打开删除确认弹窗
       modalStore.showConfirmModal(
-          "确认删除？",  // 标题
-          "删除后，可以在回收站恢复",  // 🔥 新增提示文字
+          "删除后，该对话将不可恢复",
+          "由该对话生成的分享链接也将失效",
           async () => { // 确认删除（异步执行接口）
             console.log("执行删除会话操作");
             // 1. 调用后端删除接口（传入UUID）
@@ -214,6 +231,13 @@ const handleMenuClick = async (label) => {
           },
           () => { // 取消删除
             console.log("用户取消删除会话");
+          },
+          false,
+          '请输入内容',
+          {
+            variant: 'delete-session',
+            confirmText: '删除该对话',
+            cancelText: '取消'
           }
       );
     }
@@ -317,6 +341,15 @@ const handleMenuClick = async (label) => {
 /* 危险项文字颜色（原有逻辑保留） */
 .menu-item-danger .menu-text {
   color: #ff3b30;
+}
+
+/* 系统会话的删除项：置灰，点击只提示不可删除 */
+.menu-item-danger.menu-item--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.menu-item-danger.menu-item--disabled .menu-text {
+  color: #8e8e93;
 }
 
 /* 图标样式（原有大小控制保留） */

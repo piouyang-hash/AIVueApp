@@ -261,7 +261,7 @@ const handleRegister = async () => {
     // 注册成功逻辑
     console.log('注册成功！');
     toast.show('注册成功', 'success')
-    await router.push({ name: 'LoginPage' });
+    await router.push({ name: 'HomeLoginPage' });
 
   } catch (error) {
     // 错误处理（保留原有逻辑）
@@ -278,7 +278,7 @@ const handleRegister = async () => {
 
 // 跳转到登录页
 const goToLogin = () => {
-  router.push({ name: 'LoginPage' });
+  router.push({ name: 'HomeLoginPage' });
 }
 </script>
 

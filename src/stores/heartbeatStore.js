@@ -96,7 +96,13 @@ export const useHeartbeatStore = defineStore('heartbeat', {
         _sendBindMsg() {
             const userStore = useUserStore();
             const wsConnStore = useWebSocketConnectionStore();
-            const bindMsg = `bind|${userStore.userId}|${APP_CONSTANTS.APP_TYPE}`;
+            // WS 绑定改为传 AccessToken，由后端验签后从 JWT 取 userId，不再信任前端 userId
+            const accessToken = userStore.refreshTokenVO?.accessToken || userStore.token;
+            if (!accessToken) {
+                console.warn('业务：缺少 accessToken，无法绑定 WS 连接');
+                return;
+            }
+            const bindMsg = `bind|${accessToken}|${APP_CONSTANTS.APP_TYPE}`;
             // 通过全局唯一连接发送
             wsConnStore.sendGlobalMessage(bindMsg);
         },

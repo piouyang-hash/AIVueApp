@@ -110,7 +110,7 @@ const handleHelp = () => {
 
 // 退出登录点击事件
 const handleLogout = () => {
-  modalStore.showQuitLoginModal()
+  modalStore.openQuitLoginModal()
 }
 </script>
 

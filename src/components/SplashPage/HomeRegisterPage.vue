@@ -142,7 +142,7 @@ import { ref, computed, defineOptions } from 'vue'
 import { useRouter } from 'vue-router' // 路由跳转需导入useRouter
 import Eyes from "@/components/Tiny/eyes.vue";
 import VerifyCodeButton from "@/components/Tiny/verifyCodeButton.vue";
-import bgImage from '@/static/images/FirstL.jpeg';
+import bgImage from '@/static/images/FirstL.webp';
 import {sendVerificationCode} from "@/services/vertification.service.js";
 
 // 替代export default的name属性
@@ -279,7 +279,7 @@ const handleRegister = async () => {
 
     // 注册成功：Element Plus 成功提示 + 跳转登录页
     ElMessage.success('注册成功！');
-    await router.push({ name: 'LoginPage' });
+    await router.push({ name: 'HomeLoginPage' });
 
   } catch (error) {
     // 错误处理：区分验证码错误和通用错误

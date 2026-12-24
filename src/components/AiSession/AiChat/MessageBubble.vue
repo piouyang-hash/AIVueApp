@@ -6,8 +6,7 @@
       :class="[
       item.role === 'USER' ? 'user-message' : 'ai-message',
       {
-        'long-press': activeMessageId === item.messageId && isLongPressing,
-        'restore': activeMessageId === item.messageId && isRestoring,
+        'long-press': activeMessageId === item.messageId && isPressing,
         'active': activeMessageId === item.messageId
       }
     ]"
@@ -27,11 +26,11 @@
     <div
         ref="bubbleRef"
         class="message-bubble"
-        @touchstart="onTouchStart($event, item)"
-        @touchmove="onTouchMove"
-        @touchend="onTouchEnd"
-        @mousedown="onTouchStart($event, item)"
-        @mouseup="onTouchEnd"
+        @pointerdown="onPointerDown($event, item)"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerUp"
+        @pointercancel="onPointerCancel"
+        @contextmenu.prevent
         @click.stop
     >
       <div class="message-content" style="cursor: pointer">
@@ -85,7 +84,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage } from 'element-plus'
 import { SERVICE_URLS } from '@/api/constants/serviceUrls'
@@ -94,7 +93,6 @@ import { useAiSoftwareConfigStore } from '@/stores/aiSoftwareConfig'
 import { useModalStore } from '@/stores/modalStore.js'
 import { useMessageStore } from '@/stores/messageStore'
 import {useBaseSessionStore} from "@/stores/AiChat/baseSessionStore.js";
-import NewMarkdownViewer from "@/components/NewMarkdownViewer.vue";
 import {useAiMessageStore} from "@/stores/AiChat/session-related/aiMessageStore.js";
 import {useAiRoleStore} from "@/stores/AiChat/aiRoleStore.js";
 import LatexMarkdownViewer from "@/components/LatexMarkdownViewer.vue";
@@ -138,12 +136,72 @@ defineExpose({
 // 4. 事件
 const emit = defineEmits(['avatar-click'])
 
-// 5. 长按动画状态
-const isLongPressing = ref(false)
-const isRestoring = ref(false)
-const startX = ref(0)
-const startY = ref(0)
-let touchTimer = null
+// 5. 长按交互状态
+// 按下后先短暂确认没有滑动，再持续缩小；缩到接近完成时交给遮罩接续上弹动画
+const isPressing = ref(false)
+const PRESS_FEEDBACK_DELAY = 90
+const LONG_PRESS_DELAY = 340
+const LONG_PRESS_MOVE_TOLERANCE = 10
+const SCROLL_LISTENER_OPTIONS = { capture: true, passive: true }
+let feedbackTimer = null
+let pressTimer = null
+let pressPointerId = null
+let pressStartX = 0
+let pressStartY = 0
+let pressDom = null
+let pressCommitted = false
+let pressActiveId = null
+
+function cancelLongPress(resetActive = true) {
+  if (feedbackTimer) {
+    clearTimeout(feedbackTimer)
+    feedbackTimer = null
+  }
+  if (pressTimer) {
+    clearTimeout(pressTimer)
+    pressTimer = null
+  }
+  window.removeEventListener('scroll', handleScrollCancel, SCROLL_LISTENER_OPTIONS)
+  pressPointerId = null
+  pressCommitted = false
+  pressDom = null
+  isPressing.value = false
+  if (resetActive && pressActiveId !== null) {
+    if (activeMessageId.value === pressActiveId) {
+      setActiveMessageId(null)
+    }
+    pressActiveId = null
+  }
+}
+
+function commitLongPress(item) {
+  if (feedbackTimer) {
+    clearTimeout(feedbackTimer)
+    feedbackTimer = null
+  }
+  pressTimer = null
+  pressCommitted = true
+  window.removeEventListener('scroll', handleScrollCancel, SCROLL_LISTENER_OPTIONS)
+  const dom = pressDom
+  pressDom = null
+  pressPointerId = null
+  pressActiveId = null
+  isPressing.value = false
+  if (!dom) return
+
+  // 遮罩读取锚点前先还原未缩放的尺寸，避免按 0.96 的 transform 矩形定位
+  dom.style.transition = 'none'
+  dom.style.transform = 'none'
+  modalStore.showOverlay(dom, item)
+  nextTick(() => {
+    dom.style.removeProperty('transition')
+    dom.style.removeProperty('transform')
+  })
+}
+
+function handleScrollCancel() {
+  cancelLongPress(true)
+}
 
 // 6. 方法
 const getAiAvatarUrl = () => {
@@ -181,51 +239,59 @@ const handleCopy = (item) => {
 }
 
 // 长按事件
-const onTouchStart = (e, item) => {
+const onPointerDown = (e, item) => {
   if (modalStore.pageModals.ChatListPage.messageOptionMenu.visible) return
-  if (activeMessageId.value === item.messageId) return
+  if (modalStore.pageModals.ChatListPage.overlay.visible) return
+  if (e.pointerType === 'mouse' && e.button !== 0) return
+  if (pressPointerId !== null) return
 
-  isLongPressing.value = false
-  isRestoring.value = false
-  setActiveMessageId(item.messageId)
+  cancelLongPress(true)
+  pressPointerId = e.pointerId
+  pressStartX = e.clientX
+  pressStartY = e.clientY
+  pressDom = e.currentTarget
+  pressCommitted = false
 
-  const dom = e.currentTarget
-  const touch = e.touches ? e.touches[0] : e
-  startX.value = touch.clientX
-  startY.value = touch.clientY
+  window.addEventListener('scroll', handleScrollCancel, SCROLL_LISTENER_OPTIONS)
+  feedbackTimer = setTimeout(() => {
+    feedbackTimer = null
+    if (pressCommitted) return
+    pressActiveId = item.messageId
+    setActiveMessageId(item.messageId)
+    isPressing.value = true
+  }, PRESS_FEEDBACK_DELAY)
 
-  touchTimer = setTimeout(() => {
-    isLongPressing.value = true
-    setTimeout(() => {
-      isLongPressing.value = false
-      isRestoring.value = true
-      setTimeout(() => {
-        isRestoring.value = false
-        modalStore.showOverlay(dom, item)
-      }, 200)
-    }, 300)
-  }, 100)
+  pressTimer = setTimeout(() => {
+    pressTimer = null
+    commitLongPress(item)
+  }, LONG_PRESS_DELAY)
 }
 
-const onTouchMove = (e) => {
-  if (modalStore.pageModals.ChatListPage.messageOptionMenu.visible) return
-  if (!e.touches) return
+const onPointerMove = (e) => {
+  if (e.pointerId !== pressPointerId || pressCommitted) return
 
-  const touch = e.touches[0]
-  const moveX = Math.abs(touch.clientX - startX.value)
-  const moveY = Math.abs(touch.clientY - startY.value)
-
-  if (moveX > 5 || moveY > 5) {
-    clearTimeout(touchTimer)
-    isLongPressing.value = false
-    isRestoring.value = false
+  const moveX = Math.abs(e.clientX - pressStartX)
+  const moveY = Math.abs(e.clientY - pressStartY)
+  if (moveX > LONG_PRESS_MOVE_TOLERANCE || moveY > LONG_PRESS_MOVE_TOLERANCE) {
+    cancelLongPress(true)
   }
 }
 
-const onTouchEnd = () => {
-  clearTimeout(touchTimer)
-  if (modalStore.pageModals.ChatListPage.messageOptionMenu.visible) return
+const onPointerUp = (e) => {
+  if (e.pointerId !== pressPointerId) return
+  if (!pressCommitted) {
+    cancelLongPress(true)
+    return
+  }
+  pressPointerId = null
 }
+
+const onPointerCancel = (e) => {
+  if (e.pointerId !== pressPointerId) return
+  cancelLongPress(true)
+}
+
+onBeforeUnmount(() => cancelLongPress(true))
 </script>
 
 <style scoped>
@@ -235,6 +301,8 @@ const onTouchEnd = () => {
   gap: 12px;
   animation: fadeIn 0.25s ease-out;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .ai-message {
@@ -268,6 +336,12 @@ const onTouchEnd = () => {
   word-break: break-word;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   max-width: 95%;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transform-origin: center center;
+  transition: transform 140ms ease-out;
 }
 
 .ai-message .message-bubble {
@@ -382,24 +456,10 @@ const onTouchEnd = () => {
   z-index: 8888;
 }
 
-@keyframes messageScale {
-  0% { transform: scale(1); }
-  100% { transform: scale(0.9); }
-}
-
-@keyframes messageRestore {
-  0% { transform: scale(0.9); }
-  100% { transform: scale(1); }
-}
-
 .message-item.long-press .message-bubble {
   z-index: 10000;
-  animation: messageScale 0.15s forwards ease-out;
-}
-
-.message-item.restore .message-bubble {
-  z-index: 10000;
-  animation: messageRestore 0.15s forwards ease-out;
+  transform: scale(0.96);
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (max-width: 480px) {

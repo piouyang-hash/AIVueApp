@@ -116,7 +116,7 @@ const toastStore = useToastStore()
 const router = useRouter()
 
 const handleBack = () => {
-  router.push({ name: 'LoginPage' })
+  router.push({ name: 'HomeLoginPage' })
 }
 
 // ========== 语义调整：身份标识改为邮箱（移除用户名相关） ==========
@@ -315,7 +315,7 @@ const handleResetPassword = async () => {
 
     // 3. 成功处理（比如提示用户+跳转登录页）
     toastStore.show('密码重置成功！', 'success');
-    // router.push({ name: 'LoginPage' }); // 可选：跳转登录页
+    // router.push({ name: 'HomeLoginPage' }); // 可选：跳转登录页
 
   } catch (error) {
     // 4. 失败处理（捕获 service 抛出的错误）
@@ -329,7 +329,7 @@ const handleResetPassword = async () => {
 };
 
 const goToLogin = () => {
-  router.push({ name: 'LoginPage' });
+  router.push({ name: 'HomeLoginPage' });
 }
 </script>
 
