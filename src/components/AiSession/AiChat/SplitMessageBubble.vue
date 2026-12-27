@@ -7,7 +7,9 @@
       item.role === 'USER' ? 'user-message' : 'ai-message',
       {
         'long-press': activeMessageId === getActiveId(item) && isPressing,
-        'active': activeMessageId === getActiveId(item)
+        'active': activeMessageId === getActiveId(item),
+        'is-selecting': selecting,
+        'no-avatar': !configStore.isShowAvatarEnabled
       }
     ]"
       :data-message-id="item.messageId"
@@ -15,6 +17,7 @@
   >
     <!-- 通用头像 -->
     <img
+        v-if="configStore.isShowAvatarEnabled"
         class="message-avatar"
         :src="item.role === 'USER'
         ? `${SERVICE_URLS.USER_SERVICE}${userInfo.avatarUrl}`
@@ -34,7 +37,7 @@
         @pointerup="onPointerUp"
         @pointercancel="onPointerCancel"
         @contextmenu.prevent
-        @click.stop
+        @click.stop="handleBubbleClick"
     >
       <div class="message-content" style="cursor: pointer">
         <!-- 🔥 用户消息：纯文本渲染 -->
@@ -71,6 +74,10 @@ const props = defineProps({
   item: {
     type: Object,
     required: true
+  },
+  selecting: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -84,8 +91,9 @@ const configStore = useAiSoftwareConfigStore()
 const userStore = useUserStore()
 const { userInfo } = storeToRefs(userStore)
 const messageStore = useMessageStore()
-const { activeMessageId } = storeToRefs(messageStore)
+const { activeMessageId, selectionMode } = storeToRefs(messageStore)
 const { setActiveMessageId } = messageStore
+const selectionKey = computed(() => messageStore.buildSelectionKey(props.item, true))
 
 // 1.创建根dom引用
 const rootRef = ref(null)
@@ -145,7 +153,18 @@ const getAiAvatarUrl = () => {
 
 // 6. 头像点击事件
 const handleAvatarClick = (item, index) => {
+  if (selectionMode.value) {
+    messageStore.toggleSelection(selectionKey.value)
+    return
+  }
   emit('avatar-click', { item, index })
+}
+
+// 选择模式下点气泡切换选中；普通模式保持原来的点击无动作
+const handleBubbleClick = () => {
+  if (selectionMode.value) {
+    messageStore.toggleSelection(selectionKey.value)
+  }
 }
 
 // 7. 长按交互状态
@@ -216,6 +235,7 @@ function handleScrollCancel() {
 }
 
 const onPointerDown = (e, item) => {
+  if (selectionMode.value) return
   if (modalStore.pageModals.ChatListPage.messageOptionMenu.visible) return
   if (modalStore.pageModals.ChatListPage.overlay.visible) return
   if (e.pointerType === 'mouse' && e.button !== 0) return
@@ -277,16 +297,25 @@ onBeforeUnmount(() => cancelLongPress(true))
   display: flex;
   align-items: flex-start;
   gap: 12px; /* 头像与气泡的间距 */
+  box-sizing: border-box;
   animation: fadeIn 0.25s ease-out; /* 更自然的淡入动画 */
+  transition:
+      padding-left 260ms cubic-bezier(0.22, 1, 0.36, 1);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
 
 /* AI消息：靠左对齐 */
-.ai-message {
-  margin-right: auto;
-  max-width: 90%;
+.ai-message.is-selecting {
+  padding-left: 30px;
+  box-sizing: border-box;
+}
+
+/* 切分模式下用户消息 margin 被重置，选择模式预留左侧勾选位 */
+.user-message.is-selecting {
+  padding-left: 30px;
+  box-sizing: border-box;
 }
 
 /* 用户消息：靠右对齐 + 反向布局 */
@@ -317,7 +346,9 @@ onBeforeUnmount(() => cancelLongPress(true))
   word-wrap: break-word;
   word-break: break-word;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); /* 更柔和的阴影 */
-  max-width: 95%;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 85%;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -366,6 +397,12 @@ onBeforeUnmount(() => cancelLongPress(true))
   border-left: 6px solid #07c160;
 }
 
+/* 隐藏头像时气泡不再需要小箭头 */
+.message-item.no-avatar .message-bubble::before,
+.message-item.no-avatar .message-bubble::after {
+  display: none;
+}
+
 /* 消息内容：优化行高和对齐 */
 .message-content {
   min-height: 24px;
@@ -392,7 +429,6 @@ onBeforeUnmount(() => cancelLongPress(true))
   }
 
   .message-item {
-    max-width: 92%;
     gap: 10px;
   }
 

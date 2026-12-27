@@ -63,9 +63,6 @@ const handleBack = () => {
   transition: background-color 0.2s ease;
 }
 
-.back-btn:hover {
-  background-color: rgba(0, 0, 0, 0.05);
-}
 
 .back-icon {
   width: 24px;

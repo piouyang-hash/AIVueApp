@@ -3,27 +3,12 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
 export const usePageStore = defineStore('page', () => {
-    // ==================== 原有逻辑（底部导航显示隐藏）====================
-    const footerNavVisible = ref(true)  // 默认显示
-
-    const showFooterNav = () => {
-        footerNavVisible.value = true
-    }
-
-    const hideFooterNav = () => {
-        footerNavVisible.value = false
-    }
-
-    const setFooterNavVisible = (visible) => {
-        footerNavVisible.value = visible
-    }
-
-    // ==================== 🔥 新增：导航栏页面历史记录 ====================
+    // ==================== 导航栏页面历史记录 ====================
     /**
      * 数据结构：键值对对象
      * key: 导航主页面标识（路由meta.branch，如 ContactPage、BookStorePage）
      * value: 该主页面下最后访问的子页面/详情页路由（path 或 name）
-     * 示例：{ ContactPage: '/personal/contact/agent-store', BookStorePage: '/book/123' }
+     * 示例：{ ContactPage: '/splash/contact/agent-store', BookStorePage: '/book/123' }
      */
     const navLastPage = ref({})
 
@@ -51,12 +36,6 @@ export const usePageStore = defineStore('page', () => {
 
     // 统一返回，外部可调用
     return {
-        // 原有
-        footerNavVisible,
-        showFooterNav,
-        hideFooterNav,
-        setFooterNavVisible,
-        // 新增
         navLastPage,
         setNavLastPage,
         getNavLastPage

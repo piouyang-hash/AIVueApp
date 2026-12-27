@@ -75,8 +75,18 @@ const renderedHtml = computed(() => {
   color: #f0f0f0;
   padding: 14px;
   border-radius: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
   margin: 12px 0;
+}
+
+/* 去掉 highlight.js 给内层 code 的横向滚动，统一由外层 pre 负责 */
+:deep(pre code),
+:deep(pre code.hljs) {
+  overflow-x: visible;
 }
 
 /* 行内代码 */

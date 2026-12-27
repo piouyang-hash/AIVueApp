@@ -41,8 +41,8 @@ const { username, userInfo } = storeToRefs(userStore)
   background: var(--card-bg);
   padding: 20px;
   border-radius: 12px;
-  margin-bottom: 15px;
   box-shadow: 0 2px 5px var(--shadow-color);
+  /* 与下方功能卡的间距由父级 .profile-wrap 的 padding-bottom 撑开 */
 }
 
 /* 头像容器：固定宽高，圆形裁剪 */
@@ -64,12 +64,15 @@ const { username, userInfo } = storeToRefs(userStore)
 
 .user-detail {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .username {
   font-size: 18px;
   color: var(--text-primary);
-  margin: 0 0 5px 0;
+  margin: 0;
   font-weight: 600;
 }
 

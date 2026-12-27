@@ -34,8 +34,8 @@
         >
       </div>
       <div class="role-info">
-        <h3 class="role-title">{{ item.roleDesc }}</h3>
-        <p class="role-desc">{{ item.personaTone }} · {{ item.personaCore.slice(0, 20) }}...</p>
+        <h3 class="role-title">{{ item.name || item.roleDesc }}</h3>
+        <p class="role-desc">{{ item.roleDesc }}</p>
       </div>
       <div class="role-time">{{ formatTime(item.createTime) }}</div>
     </div>

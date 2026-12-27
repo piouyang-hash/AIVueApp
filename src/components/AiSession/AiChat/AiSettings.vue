@@ -277,19 +277,12 @@ const toggleMoreMenu = () => {
   border-left: 2px solid transparent;
 }
 
-.menu-item:hover {
-  background-color: var(--bg-color);
-  border-left-color: var(--primary-color);
-}
 
 /* 危险操作条目（线条化高亮） */
 .menu-item.danger {
   color: var(--error-color);
 }
 
-.menu-item.danger:hover {
-  border-left-color: var(--error-color);
-}
 
 /* 主内容区域（核心：加左右margin，强制留白） */
 .settings-content {
@@ -339,9 +332,6 @@ const toggleMoreMenu = () => {
 }
 
 /* 条目hover效果 */
-.setting-item:hover {
-  background-color: var(--bg-color);
-}
 
 /* 条目信息区 */
 .item-info {

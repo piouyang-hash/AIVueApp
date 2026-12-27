@@ -5,8 +5,15 @@
       v-for="(item, index) in sortedMessages"
       :key="item.messageId"
   >
+    <MessageSelectionCheck
+        :visible="messageStore.selectionMode"
+        :checked="messageStore.isSelected(messageStore.buildSelectionKey(item, false))"
+        @click.stop="messageStore.toggleSelection(messageStore.buildSelectionKey(item, false))"
+    />
     <MessageBubble
         :item="item"
+        :selecting="messageStore.selectionMode"
+        @regenerate="handleRegenerate"
     />
   </div>
 </template>
@@ -18,17 +25,21 @@ import {useAiSoftwareConfigStore} from '@/stores/aiSoftwareConfig'
 
 // ========== 3. 仓库初始化 ==========
 import MessageBubble from "./MessageBubble.vue";
+import MessageSelectionCheck from "./MessageSelectionCheck.vue";
 import {useAiMessageStore} from "@/stores/AiChat/session-related/aiMessageStore.js";
+import {useMessageStore} from "@/stores/messageStore";
 
 
 const aiMessageStore = useAiMessageStore();
+const messageStore = useMessageStore();
 
 
 const configStore = useAiSoftwareConfigStore()
 // ========== 2. 定义Emit ==========
 const emit = defineEmits([
   'avatar-click',
-  'init-complete'
+  'init-complete',
+  'regenerate'
 ])
 
 
@@ -71,11 +82,17 @@ const handleAvatarClick = (item, index) => {
   const roleText = item.role === 'USER' ? '用户' : 'AI助手'
   emit('avatar-click', {item, index})
 }
+
+// ========== 9. 重新生成事件：继续向上传给 AIChat ==========
+const handleRegenerate = (item) => {
+  emit('regenerate', item)
+}
 </script>
 
 <style scoped>
 /* 消息组：单组内的分段消息间距 */
 .message-group {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px; /* AI分段消息之间的垂直间距（核心解决间隙问题） */

@@ -108,9 +108,6 @@ const handleClick = () => {
   transform: scale(1);
 }
 
-.circle-icon-wrapper:hover {
-  background-color: var(--card-hover);
-}
 
 .badge {
   position: absolute;

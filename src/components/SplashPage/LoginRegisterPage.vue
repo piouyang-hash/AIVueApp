@@ -131,15 +131,6 @@ const handleLongPressRegister = (e) => {
   letter-spacing: 1px;
 }
 
-.skip-btn:hover {
-  background: rgba(0, 0, 0, 0.6);
-  border-color: rgba(255, 255, 255, 0.5);
-  color: #ffffff;
-  transform: translateY(-2px);
-  box-shadow:
-      0 6px 16px rgba(0, 0, 0, 0.3),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2);
-}
 
 .skip-btn:active {
   transform: translateY(0);
@@ -277,19 +268,7 @@ const handleLongPressRegister = (e) => {
   z-index: -1;
 }
 
-.login-btn:hover {
-  transform: translateY(-3px);
-  box-shadow:
-      0 12px 25px rgba(0, 0, 0, 0.5),
-      0 6px 12px rgba(0, 0, 0, 0.4),
-      inset 0 1px 0 rgba(255, 255, 255, 0.2),
-      inset 0 -4px 6px rgba(0, 0, 0, 0.5);
-  color: #ffffff;
-}
 
-.login-btn:hover::before {
-  opacity: 1;
-}
 
 .login-btn:active {
   transform: translateY(1px);
@@ -366,25 +345,7 @@ const handleLongPressRegister = (e) => {
   z-index: -1;
 }
 
-.register-btn:hover {
-  background: linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 1),
-      rgba(250, 250, 255, 0.95)
-  );
-  border-color: rgba(255, 255, 255, 0.8);
-  color: #1a1e2a;
-  transform: translateY(-3px);
-  box-shadow:
-      0 12px 25px rgba(0, 0, 0, 0.35),
-      0 6px 12px rgba(0, 0, 0, 0.3),
-      0 0 0 1px rgba(255, 255, 255, 0.2) inset,
-      0 2px 0 rgba(255, 255, 255, 0.3) inset;
-}
 
-.register-btn:hover::before {
-  opacity: 1;
-}
 
 .register-btn:active {
   transform: translateY(1px);

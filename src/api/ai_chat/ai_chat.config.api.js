@@ -35,3 +35,15 @@ export async function toggleSplitAiMessageApi() {
         method: 'POST'
     })
 }
+
+/**
+ * 翻转聊天消息携带头像开关
+ * 对应后端：POST /ai/config/toggle/show-avatar
+ * @returns {Promise<Object>} - 响应：{success: boolean, data: AiConfig, msg: string}
+ */
+export async function toggleShowAvatarApi() {
+    return withAuth(aiChatRequest, {
+        url: '/ai/config/toggle/show-avatar',
+        method: 'POST'
+    })
+}

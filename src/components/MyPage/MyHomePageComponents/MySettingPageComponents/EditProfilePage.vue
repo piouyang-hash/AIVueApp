@@ -185,9 +185,6 @@ const handleSave = async () => {
   transition: background-color 0.2s ease;
 }
 
-.form-card:hover {
-  background-color: var(--card-hover);
-}
 
 .form-label {
   display: block;
@@ -236,10 +233,6 @@ const handleSave = async () => {
   transition: all 0.2s ease;
 }
 
-.change-avatar-btn:hover {
-  filter: brightness(0.9);
-  transform: translateY(-1px);
-}
 
 .avatar-input {
   display: none;
@@ -303,11 +296,6 @@ const handleSave = async () => {
   box-shadow: 0 4px 12px color-mix(in srgb, var(--primary-color) 15%, transparent);
 }
 
-.submit-btn:hover {
-  filter: brightness(0.9);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary-color) 20%, transparent);
-}
 
 .submit-btn:active {
   transform: translateY(0);

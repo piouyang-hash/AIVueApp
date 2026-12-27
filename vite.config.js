@@ -34,6 +34,13 @@ export default defineConfig({
     server: {
         port: 5175, // 端口改为5175
         open: true, // 启动后自动打开浏览器
-        host: '0.0.0.0' // 允许局域网访问
+        host: '0.0.0.0', // 允许局域网访问
+        proxy: {
+            // 开发环境把 WS 走前端同源端口，真机只需要能访问 5175
+            '/ws': {
+                target: 'ws://127.0.0.1:8094',
+                ws: true
+            }
+        }
     }
 })

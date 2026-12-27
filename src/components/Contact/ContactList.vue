@@ -16,8 +16,8 @@
           :src="SERVICE_URLS.AI_CHAT_SERVICE + contact.avatarPath"
           alt="角色头像"
       >
-      <!-- 🔥 名称：name → roleDesc -->
-      <div class="name">{{ contact.roleDesc }}</div>
+      <!-- 名称：name → 角色展示名 -->
+      <div class="name">{{ contact.name || contact.roleDesc }}</div>
     </div>
   </div>
   </div>
@@ -52,7 +52,7 @@ const filteredContactList = computed(() => {
   // 无关键词时返回仓库的全部角色列表
   if (!key) return contactStore.aiRoleList
   // 关键词过滤
-  return contactStore.aiRoleList.filter(item => item.name.includes(key))
+  return contactStore.aiRoleList.filter(item => (item.name || item.roleDesc || '').includes(key))
 })
 
 // 点击联系人（保留日志 + 存入完整实体 + 无参跳转）
@@ -114,9 +114,6 @@ const handleAddContact = () => {
 }
 
 /* 悬停效果：轻微背景色变化，提升交互感 */
-.contact-item:hover {
-  background-color: var(--card-hover);
-}
 
 /* 头像 */
 .avatar {

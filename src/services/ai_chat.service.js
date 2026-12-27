@@ -1,4 +1,4 @@
-import {sendChatMessageApi} from "@/api/ai_chat/ai_chat.api.js";
+import {sendChatMessageApi, regenerateChatMessageApi} from "@/api/ai_chat/ai_chat.api.js";
 import {handleApiResponse} from "@/api/constants/ApiFunctionCommon.js";
 import {storeToRefs} from "pinia";
 import {useAiRoleStore} from "@/stores/AiChat/aiRoleStore.js";
@@ -21,6 +21,19 @@ export async function sendChatMessage(msg, sessionUuid) {
     };
 
     return handleApiResponse(sendChatMessageApi, requestParams);
+}
+
+/**
+ * 重新生成最后一轮AI回复
+ * @param {string} sessionUuid - 会话UUID
+ * @param {string} assistantMessageId - 要重新生成的AI消息ID
+ * @returns {Promise<string>} - 成功返回 会话UUID:任务ID:用户消息ID
+ */
+export async function regenerateChatMessage(sessionUuid, assistantMessageId) {
+    return handleApiResponse(regenerateChatMessageApi, {
+        sessionUuid,
+        assistantMessageId
+    });
 }
 
 /**

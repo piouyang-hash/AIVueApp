@@ -43,6 +43,12 @@ export const useAiMessageTaskStore = defineStore('aiMessageTask', () => {
             sessionTaskMap.value[sessionUuid] = [];
         }
 
+        // 幂等：HTTP 响应与 WS 首帧可能都来登记同一个 taskId，不能重复插入或重置已结束状态
+        if (sessionTaskMap.value[sessionUuid].some(item => item.taskId === taskId)) {
+            console.log('ℹ️ 任务已存在，跳过重复添加:', taskId);
+            return;
+        }
+
         // 打印当前会话原有任务列表
         console.log('添加前 - 当前会话任务列表:', sessionTaskMap.value[sessionUuid]);
 

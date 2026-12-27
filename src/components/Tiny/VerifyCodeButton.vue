@@ -135,14 +135,6 @@ onUnmounted(() => {
 }
 
 /* 启用态hover：黑底渐变 + 轻微上浮+阴影，提升交互感 */
-.send-code-btn:hover:not(:disabled) {
-  /* 深墨灰→暗灰渐变，保持黑底质感且不突兀 */
-  background: linear-gradient(90deg, var(--gray-900), var(--gray-700));
-  color: var(--gray-50); /* 保持白字 */
-  border-color: var(--gray-800); /* 边框随渐变加深 */
-  box-shadow: 0 2px 8px var(--shadow-color); /* 灰度阴影更自然 */
-  transform: translateY(-1px); /* 轻微上浮 */
-}
 
 /* 禁用态：白底 + 黑字（深墨灰）+ 浅灰边框 */
 .send-code-btn:disabled {

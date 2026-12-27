@@ -32,11 +32,12 @@
             alt="角色头像"
         >
       </div>
-      <h2 class="profile-name">{{ currentContact.roleDesc }}</h2>
+      <h2 class="profile-name">{{ currentContact.name || currentContact.roleDesc }}</h2>
     </div>
 
     <!-- 简介模块 -->
     <div class="profile-bio">
+      <p v-if="currentContact.roleDesc">{{ currentContact.roleDesc }}</p>
       <p>{{ currentContact.personaCore }}</p>
       <p class="tone">语气风格：{{ currentContact.personaTone }}</p>
     </div>
@@ -180,10 +181,6 @@ const handleCreateNewChat = async () => {
 }
 
 /* 头像悬浮：微放大，柔和不夸张 */
-.profile-avatar:hover {
-  transform: scale(1.03);
-  box-shadow: 0 8px 24px var(--shadow-color);
-}
 
 /* 姓名：高级标题字体 */
 .profile-name {
@@ -235,9 +232,6 @@ const handleCreateNewChat = async () => {
   background: var(--gray-300); /* 滚动滑块颜色 */
   border-radius: 2px;
 }
-.profile-bio::-webkit-scrollbar-thumb:hover {
-  background: var(--gray-400); /* hover 加深 */
-}
 
 /* 按钮组：全屏适配 + 顶级间距 */
 .action-buttons {
@@ -275,11 +269,6 @@ const handleCreateNewChat = async () => {
 }
 
 /* 按钮交互：极简高级效果 */
-.btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px var(--shadow-color);
-  opacity: 0.95;
-}
 
 .btn:active {
   transform: translateY(0);

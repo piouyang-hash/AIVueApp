@@ -178,9 +178,6 @@ const handleVerifyNewEmail = async () => {
   transition: background-color 0.2s ease;
 }
 
-.form-card:hover {
-  background-color: var(--card-hover);
-}
 
 .form-label {
   display: block;

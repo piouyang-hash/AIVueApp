@@ -23,8 +23,37 @@ export const useBaseSessionStore = defineStore('baseSession', () => {
     // 同一时间只允许一个列表请求，避免连续进入页面重复发请求
     let sessionListFetchPromise = null
 
+    const toTimestamp = (value) => {
+        if (!value) return 0
+        const num = Number(value)
+        if (!Number.isNaN(num)) return num
+        const parsed = Date.parse(value)
+        return Number.isNaN(parsed) ? 0 : parsed
+    }
+
+    // 服务端历史数据可能残留多个 ACTIVE；前端保持与 activateOnlyOneSession 一致：只保留一个激活会话
+    const normalizeSingleActiveSession = (list) => {
+        const activeList = list.filter(item => item?.status === 'ACTIVE')
+        if (activeList.length <= 1) return
+
+        const currentActive = activeList.find(item => item.sessionUuid === currentSessionUuid.value)
+        const keep = currentActive || activeList.slice().sort((a, b) => {
+            const timeA = toTimestamp(a.lastChatTimestamp || a.updateTime)
+            const timeB = toTimestamp(b.lastChatTimestamp || b.updateTime)
+            return timeB - timeA
+        })[0]
+
+        list.forEach(item => {
+            if (item && item.status === 'ACTIVE' && item.sessionUuid !== keep?.sessionUuid) {
+                item.status = 'CLOSED'
+            }
+        })
+        console.warn(`会话列表存在 ${activeList.length} 个 ACTIVE 会话，已保留 ${keep?.sessionUuid}，其余归为 CLOSED`)
+    }
+
     const applyUserSessions = (realSessionData) => {
         const list = Array.isArray(realSessionData) ? realSessionData : []
+        normalizeSingleActiveSession(list)
         chatList.value = list
 
         const nextLastMessage = {}

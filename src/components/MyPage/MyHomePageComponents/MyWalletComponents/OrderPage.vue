@@ -263,9 +263,6 @@ function formatDateTime(timeStr) {
   transition: var(--transition-default);
 }
 
-.close-order-btn:hover {
-  filter: brightness(1.1);
-}
 
 /* 支付方式 */
 .payment-option {
@@ -357,9 +354,6 @@ function formatDateTime(timeStr) {
   margin-top: 12px;
 }
 
-.checkout-btn:hover {
-  filter: brightness(1.1);
-}
 
 .checkout-icon {
   font-size: 20px;

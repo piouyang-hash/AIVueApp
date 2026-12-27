@@ -227,9 +227,6 @@ const validateConfirmPassword = () => {
   transition: background-color 0.2s ease;
 }
 
-.form-card:hover {
-  background-color: var(--card-hover);
-}
 
 /* 标签 */
 .form-label {
@@ -363,12 +360,6 @@ const validateConfirmPassword = () => {
   box-shadow: 0 4px 12px color-mix(in srgb, var(--primary-color) 15%, transparent);
 }
 
-.submit-btn:hover {
-  /* 主色变深：推荐使用 hsl 或相对调整，若无则用 gray-700 也可接受 */
-  filter: brightness(0.9);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary-color) 20%, transparent);
-}
 
 .submit-btn:active {
   transform: translateY(0);

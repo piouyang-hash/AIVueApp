@@ -1,6 +1,10 @@
 <template>
   <!-- AI聊天内容区：自治组件核心模板 -->
-  <main class="chat-content" ref="chatContentRef">
+  <main
+      class="chat-content"
+      :class="{ 'chat-content--split': configStore.isSplitMessageEnabled }"
+      ref="chatContentRef"
+  >
     <!-- 空状态提示 -->
     <div class="empty-chat" v-if="currentMessages.length === 0">
       <MeridianVein :width="100" :height="100"/>
@@ -16,7 +20,7 @@
 
       <!-- 🔥 非切分模式：原有逻辑（标签结构已修正） -->
       <template v-else>
-        <ChatContentNormal />
+        <ChatContentNormal @regenerate="handleRegenerate" />
       </template>
     </div>
   </main>
@@ -34,6 +38,7 @@ import {useAiSoftwareConfigStore} from '@/stores/aiSoftwareConfig'
 // ========== 3. 仓库初始化 ==========
 import {storeToRefs} from "pinia";
 import { useModalStore } from '@/stores/modalStore.js'
+import { useMessageStore } from '@/stores/messageStore'
 import ChoosedMessageOverlay from "./ChoosedMessageOverlay.vue";
 import {useAiRoleStore} from "@/stores/AiChat/aiRoleStore.js";
 import {useBaseSessionStore} from "@/stores/AiChat/baseSessionStore.js";
@@ -46,6 +51,7 @@ import {useAiChatInputConfigStore} from "@/stores/AiChat/session-related/aiChatI
 
 // 你已有的代码
 const modalStore = useModalStore()
+const messageStore = useMessageStore()
 
 const baseSessionStore = useBaseSessionStore()
 const aiRoleStore = useAiRoleStore()
@@ -56,29 +62,6 @@ const {aiRoleList} = storeToRefs(aiRoleStore)
 const configStore = useAiSoftwareConfigStore()
 
 const chatContentRef = ref(null)
-
-// ==============================================
-// 核心：动态控制 全局 * { margin:0 } 样式
-// ==============================================
-let dynamicStyle = null
-
-// 创建/移除 全局样式
-const updateGlobalMarginStyle = (enabled) => {
-  // 如果已经有样式节点，先删除
-  if (dynamicStyle) {
-    dynamicStyle.remove()
-    dynamicStyle = null
-  }
-
-  // 【切分模式开启】→ 加入全局 margin:0
-  if (enabled) {
-    dynamicStyle = document.createElement('style')
-    // 只加你要的这一行！
-    dynamicStyle.innerText = `* { margin: 0 !important; }`
-    document.head.appendChild(dynamicStyle)
-  }
-  // 【非切分模式】→ 不添加，样式自动失效
-}
 
 // 1. 你的原有动态底部高度计算（完全不用改！）
 const dynamicBottom = computed(() => {
@@ -180,11 +163,24 @@ watch(isMessageMenuShow, (visible) => {
   }
 })
 
+// 切换会话或切换切分模式时退出选择模式，避免选中状态串数据
+watch(
+    [() => baseSessionStore.currentSessionUuid, () => configStore.isSplitMessageEnabled],
+    () => {
+      if (messageStore.selectionMode) {
+        messageStore.exitSelection()
+      }
+    }
+)
+
 // 合并后的：页面挂载（打开页面执行一次）
 // 1. 滚动到底部
 // 2. 清空当前会话所有未读消息（normal + split）
 // 3. 初始化消息已读监听
 onMounted(async () => {
+  // 0. 拉取 AI 角色列表（消息气泡里的 AI 头像依赖 role.avatarPath，直接进聊天页时也必须加载）
+  void aiRoleStore.fetchMyAiRoleList()
+
   // 1. 页面初始化滚到底部
   scrollToBottom()
 
@@ -202,30 +198,14 @@ onUpdated(async () => {
   initMessageReadObserver()
 })
 
-// 🔥 合并后的：页面销毁（退出页面执行一次）
-// 1. 销毁消息监听器
-// 2. 清理动态样式
+// 页面销毁（退出页面执行一次）
+// 销毁消息监听器（防内存泄漏）
 onUnmounted(() => {
-  // 1. 销毁消息监听器（防内存泄漏）
   if (messageObserver.value) {
     messageObserver.value.disconnect()
     messageObserver.value = null
   }
-
-  // 2. 清理你的动态样式
-  if (dynamicStyle) {
-    dynamicStyle.remove()
-  }
 })
-
-// 监听切分模式开关变化
-watch(
-    () => configStore.isSplitMessageEnabled,
-    (newVal) => {
-      updateGlobalMarginStyle(newVal)
-    },
-    {immediate: true} // 页面加载立即执行一次
-)
 
 
 // ========== 1. 定义Props ==========
@@ -240,8 +220,13 @@ const props = defineProps({
 // ========== 2. 定义Emit ==========
 const emit = defineEmits([
   'avatar-click',
-  'init-complete'
+  'init-complete',
+  'regenerate'
 ])
+
+const handleRegenerate = (item) => {
+  emit('regenerate', item)
+}
 
 
 // ========== 4. 计算属性：当前会话消息 ==========
@@ -270,7 +255,24 @@ const scrollToBottom = () => {
   })
 }
 
-// ========== 7. 监听当前会话新增用户等待消息 → 自动滚动 ==========
+// ========== 7. 会话切换 / 消息首次加载完成后滚动到底部 ==========
+// 切换会话（侧边栏选会话、路由参数变化）时，组件不会重新挂载，需要在这里滚到底部
+// 异步拉取消息完成后（列表由空变为有内容）也要滚到底部
+watch(
+    [() => baseSessionStore.currentSessionUuid, () => currentMessages.value.length],
+    ([newSessionUuid, newLen], [oldSessionUuid, oldLen]) => {
+      const switchedSession = newSessionUuid !== oldSessionUuid
+      const messagesJustLoaded = newLen > 0 && (oldLen || 0) === 0
+      if (switchedSession || messagesJustLoaded) {
+        scrollToBottom()
+      }
+    },
+    {
+      flush: 'post' // 等待 DOM 更新后滚动
+    }
+)
+
+// ========== 8. 监听当前会话新增用户等待消息 → 自动滚动 ==========
 // waitingUserMessage 是按 sessionUuid/taskId 组织的对象，没有 length；
 // 只有当前会话新增用户消息时滚动，AI 流式消息更新不触发滚动
 const currentSessionWaitingUserCount = computed(() => {
@@ -309,6 +311,11 @@ defineExpose({
   scroll-behavior: smooth;
   /* 🔥 核心：永久预留 4px 滚动条空间，隐藏滚动条时绝不重排！ */
   scrollbar-gutter: stable;
+}
+
+/* 切分模式：只重置聊天内容区内部的 margin，避免污染其他页面 */
+.chat-content--split :deep(*) {
+  margin: 0 !important;
 }
 
 /* 空状态样式 */
@@ -355,7 +362,6 @@ defineExpose({
   }
 
   .message-item {
-    max-width: 92%;
     gap: 10px;
   }
 
@@ -384,7 +390,4 @@ defineExpose({
   border-radius: 2px;
 }
 
-.chat-content::-webkit-scrollbar-thumb:hover {
-  background: #c0c4cc;
-}
 </style>

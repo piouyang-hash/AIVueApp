@@ -145,7 +145,4 @@ onMounted(() => {
 }
 
 /* 按钮悬浮效果（可选，提升体验） */
-.confirm-pay-btn:hover {
-  background-color: var(--gray-800); /* 悬浮加深，贴合你的灰度体系 */
-}
 </style>

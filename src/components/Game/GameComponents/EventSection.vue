@@ -120,8 +120,4 @@ const handleEventClick = (event) => {
   transition: all 0.3s ease;
 }
 
-.event-btn:hover {
-  background-color: var(--accent-color);
-  box-shadow: 0 2px 6px var(--shadow-color);
-}
 </style>

@@ -85,9 +85,6 @@ const handleBuy = () => {
   cursor: pointer;
   transition: var(--transition-default);
 }
-.back-btn:hover {
-  opacity: 0.8;
-}
 .back-text {
   color: var(--text-primary);
   font-size: 16px;
@@ -177,10 +174,6 @@ const handleBuy = () => {
   cursor: pointer;
   transition: var(--transition-default);
   box-shadow: var(--shadow-sm);
-}
-.buy-btn:hover {
-  opacity: 0.9;
-  transform: translateY(-2px);
 }
 .buy-btn:active {
   transform: translateY(0);

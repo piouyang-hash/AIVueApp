@@ -4,8 +4,14 @@
       v-for="(item, index) in flatSortedMessagesForSplitMode"
       :key="index"
   >
+    <MessageSelectionCheck
+        :visible="messageStore.selectionMode"
+        :checked="messageStore.isSelected(messageStore.buildSelectionKey(item, true))"
+        @click.stop="messageStore.toggleSelection(messageStore.buildSelectionKey(item, true))"
+    />
     <SplitMessageBubble
         :item="item"
+        :selecting="messageStore.selectionMode"
     />
   </div>
 </template>
@@ -15,10 +21,13 @@ import {computed} from 'vue'
 import {useAiSoftwareConfigStore} from '@/stores/aiSoftwareConfig'
 // ========== 3. 仓库初始化 ==========
 import SplitMessageBubble from "./SplitMessageBubble.vue";
+import MessageSelectionCheck from "./MessageSelectionCheck.vue";
 import {useAiMessageStore} from "@/stores/AiChat/session-related/aiMessageStore.js";
+import {useMessageStore} from "@/stores/messageStore";
 
 
 const aiMessageStore = useAiMessageStore();
+const messageStore = useMessageStore();
 
 const configStore = useAiSoftwareConfigStore()
 
@@ -85,6 +94,7 @@ const handleAvatarClick = (item, index) => {
 <style scoped>
 /* 消息组：单组内的分段消息间距 */
 .message-group {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px; /* AI分段消息之间的垂直间距（核心解决间隙问题） */

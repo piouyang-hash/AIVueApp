@@ -151,9 +151,6 @@ const handleMenuClick = (type) => {
   transition: background-color 0.2s ease;
 }
 /* 浅色hover效果 */
-.menu-item:hover {
-  background-color: var(--gray-200);
-}
 
 /* 图标保持统一 */
 .menu-icon {

@@ -12,7 +12,7 @@ export async function handleApiResponse(apiFunc, ...args) {
             return res.data.data; // 直接返回业务数据，组件无需再解析
         } else {
             // 失败时抛出包含错误信息的异常
-            throw new Error(res?.data?.msg || "接口请求失败");
+            throw new Error(res?.data?.msg || res?.data?.message || "接口请求失败");
         }
     } catch (error) {
         // 捕获网络错误/接口错误，统一抛出友好提示

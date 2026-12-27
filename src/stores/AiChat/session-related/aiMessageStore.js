@@ -28,6 +28,13 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
     // 🔥 最终正确结构：会话UUID → { taskId: 等待回复的用户消息 }
     const waitingUserMessage = ref({})
 
+    // 重新生成任务：sessionUuid -> { taskId, targetMessageId, requesting }
+    // requesting=true 表示接口还没返回 taskId；taskId 为空时不隐藏旧回答
+    const regeneratingTaskMap = ref({})
+
+    // 已经结束的重新生成 taskId：用于处理 WS 帧比 HTTP 响应先到的竞态
+    const settledRegenerateTaskMap = ref({})
+
     // 🔥 逆天核心：自动合并【历史消息 + 多任务等待用户消息 + 多任务流式消息】
     const mergedSessionMessages = computed(() => {
         const merged = {}
@@ -52,8 +59,32 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
             const streamingTaskMap = streamingAiMessage.value[sessionUuid] || {}
             const streamingMessages = Object.values(streamingTaskMap)
 
+            // 重新生成时：新流式气泡出现后，隐藏同 messageId 的旧历史 AI 消息，
+            // 等结束再原地覆盖；首帧到达前旧消息继续显示，接口失败/空回复/报错都能自然回退。
+            const regeneratingState = regeneratingTaskMap.value[sessionUuid]
+            const hiddenHistoryMessageIds = new Set()
+            if (
+                regeneratingState?.targetMessageId &&
+                regeneratingState?.taskId &&
+                streamingTaskMap[regeneratingState.taskId]
+            ) {
+                hiddenHistoryMessageIds.add(String(regeneratingState.targetMessageId))
+            }
+            streamingMessages.forEach(message => {
+                if (message?.isRegenerate && message?.messageId) {
+                    hiddenHistoryMessageIds.add(String(message.messageId))
+                }
+            })
+
+            const visibleHistoryMessages = hiddenHistoryMessageIds.size
+                ? historyMessages.filter(item => {
+                    if (item?.role !== 'ASSISTANT' || !item?.messageId) return true
+                    return !hiddenHistoryMessageIds.has(String(item.messageId))
+                })
+                : historyMessages
+
             merged[sessionUuid] = [
-                ...historyMessages,
+                ...visibleHistoryMessages,
                 ...userWaitingMessages,
                 ...streamingMessages
             ]
@@ -80,11 +111,85 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
         console.log(`会话${sessionUuid} 消息数组已赋值：`, messagesArray)
     }
 
-    // 判断会话是否有进行中的流式/等待回复任务
+    // ===================== 重新生成状态与收尾 =====================
+    const updateRegeneratingMap = (nextMap) => {
+        regeneratingTaskMap.value = { ...nextMap }
+    }
+
+    // 点击按钮后、接口返回前先占位，防止连点；此时旧回答保持显示
+    const beginRegenerateRequest = (sessionUuid, targetMessageId) => {
+        if (!sessionUuid || !targetMessageId) return
+        updateRegeneratingMap({
+            ...regeneratingTaskMap.value,
+            [sessionUuid]: {
+                taskId: null,
+                targetMessageId: String(targetMessageId),
+                requesting: true
+            }
+        })
+    }
+
+    // 绑定后端返回/WS meta 里的 taskId；已结束的任务不会被重新激活
+    const bindRegenerateTask = (sessionUuid, taskId, targetMessageId) => {
+        if (!sessionUuid || !taskId) return false
+        const current = regeneratingTaskMap.value[sessionUuid]
+        if (!current) return false
+        if (current.taskId && current.taskId !== taskId) return false
+        updateRegeneratingMap({
+            ...regeneratingTaskMap.value,
+            [sessionUuid]: {
+                taskId,
+                targetMessageId: targetMessageId != null
+                    ? String(targetMessageId)
+                    : current.targetMessageId,
+                requesting: false
+            }
+        })
+        return true
+    }
+
+    const clearRegenerateState = (sessionUuid, taskId = null) => {
+        if (!sessionUuid) return
+        const current = regeneratingTaskMap.value[sessionUuid]
+        if (!current) return
+        if (taskId && current.taskId && current.taskId !== taskId) return
+        const next = { ...regeneratingTaskMap.value }
+        delete next[sessionUuid]
+        updateRegeneratingMap(next)
+    }
+
+    const markRegenerateSettled = (sessionUuid, taskId) => {
+        if (!sessionUuid || !taskId) return
+        const list = settledRegenerateTaskMap.value[sessionUuid] || []
+        if (list.includes(taskId)) return
+        settledRegenerateTaskMap.value = {
+            ...settledRegenerateTaskMap.value,
+            [sessionUuid]: [...list, taskId].slice(-20)
+        }
+    }
+
+    const isRegenerateTaskSettled = (sessionUuid, taskId) => {
+        if (!sessionUuid || !taskId) return false
+        const list = settledRegenerateTaskMap.value[sessionUuid] || []
+        return list.includes(taskId)
+    }
+
+    // 判断某个流式 taskId 是否属于重新生成任务
+    const isRegenerateTask = (sessionUuid, taskId) => {
+        if (!sessionUuid || !taskId) return false
+        if (isRegenerateTaskSettled(sessionUuid, taskId)) return true
+        const state = regeneratingTaskMap.value[sessionUuid]
+        if (state && (!state.taskId || state.taskId === taskId)) return true
+        const streamingMessage = streamingAiMessage.value[sessionUuid]?.[taskId]
+        return streamingMessage?.isRegenerate === true
+    }
+
+    // 判断会话是否有进行中的流式/等待回复任务（重新生成请求也算）
     const hasActiveStreamingTask = (sessionUuid) => {
         const hasStreaming = Object.keys(streamingAiMessage.value[sessionUuid] || {}).length > 0
         const hasWaiting = Object.keys(waitingUserMessage.value[sessionUuid] || {}).length > 0
-        return hasStreaming || hasWaiting
+        const hasRegenerating = !!regeneratingTaskMap.value[sessionUuid]
+        return hasStreaming || hasWaiting || hasRegenerating
     }
 
     // 合并服务端历史和本地已完成的临时尾部消息，避免刷新时丢掉刚落地的消息
@@ -147,11 +252,15 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
         delete sessionCacheMeta.value[sessionUuid]
         delete streamingAiMessage.value[sessionUuid]
         delete waitingUserMessage.value[sessionUuid]
+        delete regeneratingTaskMap.value[sessionUuid]
+        delete settledRegenerateTaskMap.value[sessionUuid]
         messageFetchPromises.delete(sessionUuid)
         sessionMessages.value = { ...sessionMessages.value }
         sessionCacheMeta.value = { ...sessionCacheMeta.value }
         streamingAiMessage.value = { ...streamingAiMessage.value }
         waitingUserMessage.value = { ...waitingUserMessage.value }
+        regeneratingTaskMap.value = { ...regeneratingTaskMap.value }
+        settledRegenerateTaskMap.value = { ...settledRegenerateTaskMap.value }
     }
 
     // 清理全部聊天缓存（退出登录/切换账号时用）
@@ -160,6 +269,8 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
         sessionCacheMeta.value = {}
         streamingAiMessage.value = {}
         waitingUserMessage.value = {}
+        regeneratingTaskMap.value = {}
+        settledRegenerateTaskMap.value = {}
         messageFetchPromises.clear()
         console.log('✅ 已清空所有会话消息缓存')
     }
@@ -197,6 +308,39 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
         // 触发响应式更新
         sessionMessages.value = { ...sessionMessages.value };
     };
+
+    // 按 messageId 原地覆盖历史消息（重新生成成功后用）
+    // 未找到则追加，保证旧回答不会和新的流式消息并存
+    const replaceMessageInSession = (sessionUuid, messageItem) => {
+        if (!sessionUuid || !messageItem?.messageId) return false
+        if (!sessionMessages.value[sessionUuid]) {
+            sessionMessages.value[sessionUuid] = []
+        }
+
+        const list = sessionMessages.value[sessionUuid]
+        const index = list.findIndex(item => String(item?.messageId) === String(messageItem.messageId))
+        if (index === -1) {
+            list.push(messageItem)
+        } else {
+            const old = list[index]
+            const merged = {
+                ...old,
+                ...messageItem,
+                // 后端覆盖式更新不会改原消息的创建时间/原 task_id；前端保持一致
+                createTime: old.createTime ?? messageItem.createTime,
+                taskId: old.taskId ?? messageItem.taskId,
+                collected: old.collected,
+                isRead: old.isRead
+            }
+            if (old.isRead === true && Array.isArray(merged.splitContent)) {
+                merged.splitContent = merged.splitContent.map(item => ({ ...item, isRead: true }))
+            }
+            list[index] = merged
+        }
+
+        sessionMessages.value = { ...sessionMessages.value }
+        return true
+    }
 
     // 最终版：填充临时消息
     const fillTempMessage = (sessionUuid, meta, taskId) => {
@@ -262,7 +406,8 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
                 : [],
             isComplete: false,
             taskId: resolvedTaskId,
-            isRead: false
+            isRead: false,
+            isRegenerate: meta.regenerate === true
         };
 
         // ✅ 修复：必须加 .value
@@ -299,7 +444,7 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
 
         streamingAiMessage.value = { ...streamingAiMessage.value };
 
-        baseSessionStore.updateSessionLastMessage(sessionUuid, text);
+        baseSessionStore.updateSessionLastMessage(sessionUuid, aiMessage.content);
     };
 
     // 🔥 最终版：回写+清理流式消息（校验交给 push）
@@ -320,6 +465,41 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
         delete sessionTaskMap[taskId];
         streamingAiMessage.value = { ...streamingAiMessage.value };
     };
+
+    // 重新生成正常结束：有有效内容才覆盖旧回答；空回复则丢弃，旧回答保留
+    const finishRegenerateStream = (sessionUuid, taskId) => {
+        if (!sessionUuid || !taskId) return
+        const sessionTaskMap = streamingAiMessage.value[sessionUuid]
+        const completeMessage = sessionTaskMap?.[taskId]
+
+        if (completeMessage) {
+            completeMessage.isComplete = true
+            const hasContent = String(completeMessage.content || '').trim().length > 0
+            if (hasContent) {
+                replaceMessageInSession(sessionUuid, completeMessage)
+                console.log(`✅ 重新生成回答[任务ID:${taskId}]已覆盖原消息：会话【${sessionUuid}】`)
+            } else {
+                console.log(`⚠️ 重新生成回答为空[任务ID:${taskId}]，保留原回答：会话【${sessionUuid}】`)
+            }
+            delete sessionTaskMap[taskId]
+            streamingAiMessage.value = { ...streamingAiMessage.value }
+        }
+
+        clearRegenerateState(sessionUuid, taskId)
+        markRegenerateSettled(sessionUuid, taskId)
+    }
+
+    // 重新生成失败：丢弃流式半成品，不写回历史；旧回答自然恢复显示
+    const abortRegenerateStream = (sessionUuid, taskId) => {
+        if (!sessionUuid || !taskId) return
+        const sessionTaskMap = streamingAiMessage.value[sessionUuid]
+        if (sessionTaskMap?.[taskId]) {
+            delete sessionTaskMap[taskId]
+            streamingAiMessage.value = { ...streamingAiMessage.value }
+        }
+        clearRegenerateState(sessionUuid, taskId)
+        markRegenerateSettled(sessionUuid, taskId)
+    }
 
     // 🔥 新增：回写+清理用户等待中消息（校验交给 push）
     const clearWaitingUserMessage = (sessionUuid, taskId) => {
@@ -382,10 +562,13 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
         mergedSessionMessages,
         waitingUserMessage,
         streamingAiMessage,
+        regeneratingTaskMap,
+        settledRegenerateTaskMap,
         fetchCurrentSessionMessages,
         refreshSessionMessages,
         setSessionMessages,
         pushMessageToSession,
+        replaceMessageInSession,
         getCurrentMergedMessages,
         clearStreamingMessageByUuid,
         clearWaitingUserMessage,
@@ -395,6 +578,13 @@ export const useAiMessageStore = defineStore('aiMessage', () => {
         createUserWaitingMessage,
         createAiReplyMessage,
         updateAiReplyMessage,
-        clearAllStreamingMessages
+        clearAllStreamingMessages,
+        beginRegenerateRequest,
+        bindRegenerateTask,
+        clearRegenerateState,
+        isRegenerateTaskSettled,
+        isRegenerateTask,
+        finishRegenerateStream,
+        abortRegenerateStream
     }
 })

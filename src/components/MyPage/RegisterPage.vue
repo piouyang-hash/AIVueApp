@@ -414,10 +414,6 @@ const goToLogin = () => {
   transition: all 0.2s ease;
 }
 
-.register-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(var(--primary-rgb), 0.2);
-}
 
 .register-btn:disabled {
   background: var(--gray-300);
@@ -454,10 +450,6 @@ const goToLogin = () => {
 
 }
 
-.link-text:hover {
-  color: var(--secondary-color);
-  text-decoration: underline;
-}
 
 /* 隐私提示 */
 .privacy-tip {
@@ -471,9 +463,6 @@ const goToLogin = () => {
   text-decoration: none;
 }
 
-.privacy-link:hover {
-  text-decoration: underline;
-}
 
 /* 深色模式适配 */
 :global(.dark) .form-input {
@@ -484,7 +473,4 @@ const goToLogin = () => {
   background-color: rgba(var(--primary-rgb), 0.1);
 }
 
-:global(.dark) .send-code-btn:hover:not(:disabled) {
-  background-color: var(--primary-color);
-}
 </style>

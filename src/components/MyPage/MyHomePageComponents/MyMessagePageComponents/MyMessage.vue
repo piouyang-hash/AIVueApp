@@ -96,9 +96,6 @@ const goToChatPage = () => {
   text-align: left;
 }
 
-.message-item:hover {
-  background-color: var(--card-hover);
-}
 
 /* 头像样式 */
 .avatar {

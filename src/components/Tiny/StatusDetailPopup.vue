@@ -93,7 +93,4 @@ const modalStore = useModalStore()
   align-items: center;
   justify-content: center;
 }
-.popup-close:hover {
-  color: var(--error-color);
-}
 </style>

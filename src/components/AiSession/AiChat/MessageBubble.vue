@@ -7,13 +7,16 @@
       item.role === 'USER' ? 'user-message' : 'ai-message',
       {
         'long-press': activeMessageId === item.messageId && isPressing,
-        'active': activeMessageId === item.messageId
+        'active': activeMessageId === item.messageId,
+        'is-selecting': selecting,
+        'no-avatar': !configStore.isShowAvatarEnabled
       }
     ]"
       :data-message-id="item.messageId"
   >
     <!-- 通用头像 -->
     <img
+        v-if="configStore.isShowAvatarEnabled"
         class="message-avatar"
         :src="item.role === 'USER' ? `${SERVICE_URLS.USER_SERVICE}${userInfo.avatarUrl}` : getAiAvatarUrl()"
         :alt="item.role === 'USER' ? '用户' : 'AI角色'"
@@ -31,7 +34,7 @@
         @pointerup="onPointerUp"
         @pointercancel="onPointerCancel"
         @contextmenu.prevent
-        @click.stop
+        @click.stop="handleBubbleClick"
     >
       <div class="message-content" style="cursor: pointer">
         <!-- 用户消息：纯文本 -->
@@ -49,7 +52,7 @@
       <!-- AI消息专属按钮：🔥 改用 item.index 判断最后一条 -->
       <div
           class="message-actions"
-          v-if="item.role === 'ASSISTANT' && item.content && item.index === currentMessages.length - 1"
+          v-if="!selectionMode && item.role === 'ASSISTANT' && item.content && item.index === currentMessages.length - 1"
       >
         <hr class="action-divider" />
         <div class="action-buttons">
@@ -70,6 +73,10 @@
           <button
               @click="handleRegenerate(item)"
               class="action-btn regenerate-btn"
+              :class="{ regenerating: isRegenerating }"
+              :disabled="isRegenerateDisabled"
+              :aria-label="isRegenerateButtonLabel"
+              :title="isRegenerateButtonLabel"
           >
             <SvgIcon
                 icon-class="regenerate"
@@ -94,6 +101,7 @@ import { useModalStore } from '@/stores/modalStore.js'
 import { useMessageStore } from '@/stores/messageStore'
 import {useBaseSessionStore} from "@/stores/AiChat/baseSessionStore.js";
 import {useAiMessageStore} from "@/stores/AiChat/session-related/aiMessageStore.js";
+import {useAiMessageTaskStore} from "@/stores/AiChat/session-related/aiMessageTaskStore.js";
 import {useAiRoleStore} from "@/stores/AiChat/aiRoleStore.js";
 import LatexMarkdownViewer from "@/components/LatexMarkdownViewer.vue";
 
@@ -102,6 +110,10 @@ const props = defineProps({
   item: {
     type: Object,
     required: true
+  },
+  selecting: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -110,12 +122,15 @@ const userStore = useUserStore()
 const { userInfo } = storeToRefs(userStore)
 const baseSessionStore = useBaseSessionStore()
 const aiMessageStore = useAiMessageStore()
+const aiMessageTaskStore = useAiMessageTaskStore()
 const aiRoleStore = useAiRoleStore()
 const { aiRoleList } = storeToRefs(aiRoleStore)
 const modalStore = useModalStore()
+const configStore = useAiSoftwareConfigStore()
 const messageStore = useMessageStore()
-const { activeMessageId } = storeToRefs(messageStore)
+const { activeMessageId, selectionMode } = storeToRefs(messageStore)
 const { setActiveMessageId } = messageStore
+const selectionKey = computed(() => messageStore.buildSelectionKey(props.item, false))
 
 // 3. 从 Pinia 读取当前消息列表
 const currentMessages = computed(() => {
@@ -134,7 +149,31 @@ defineExpose({
 })
 
 // 4. 事件
-const emit = defineEmits(['avatar-click'])
+const emit = defineEmits(['avatar-click', 'regenerate'])
+
+// 4.1 重新生成状态：当前这条消息是否正在重新生成 / 当前会话是否有生成中任务
+const isRegenerating = computed(() => {
+  const sessionUuid = baseSessionStore.currentSessionUuid
+  if (!sessionUuid) return false
+  const state = aiMessageStore.regeneratingTaskMap[sessionUuid]
+  if (!state?.targetMessageId || !props.item?.messageId) return false
+  return String(state.targetMessageId) === String(props.item.messageId)
+})
+
+const hasPendingTask = computed(() => {
+  const sessionUuid = baseSessionStore.currentSessionUuid
+  if (!sessionUuid) return false
+  const tasks = aiMessageTaskStore.sessionTaskMap[sessionUuid] || []
+  return tasks.some(task => task.status === 'pending')
+})
+
+const isRegenerateDisabled = computed(() => isRegenerating.value || hasPendingTask.value)
+
+const isRegenerateButtonLabel = computed(() => {
+  if (isRegenerating.value) return '正在重新生成'
+  if (hasPendingTask.value) return '正在生成回复'
+  return '重新生成'
+})
 
 // 5. 长按交互状态
 // 按下后先短暂确认没有滑动，再持续缩小；缩到接近完成时交给遮罩接续上弹动画
@@ -215,9 +254,20 @@ const getAiAvatarUrl = () => {
   return role?.avatarPath ? SERVICE_URLS.AI_CHAT_SERVICE + role.avatarPath : ''
 }
 
-// 头像点击：🔥 只传 item，内部用 item.index
+// 头像点击：只传 item，内部用 item.index
 const handleAvatarClick = (item) => {
+  if (selectionMode.value) {
+    messageStore.toggleSelection(selectionKey.value)
+    return
+  }
   emit('avatar-click', { item })
+}
+
+// 选择模式下点气泡切换选中；普通模式保持原来的点击无动作
+const handleBubbleClick = () => {
+  if (selectionMode.value) {
+    messageStore.toggleSelection(selectionKey.value)
+  }
 }
 
 // 收藏
@@ -226,9 +276,10 @@ const handleCollect = (item) => {
   ElMessage.success(item.collected ? '收藏成功！' : '已取消收藏！')
 }
 
-// 重新生成
+// 重新生成：气泡只负责向上抛事件，请求与状态交给 AIChat + store
 const handleRegenerate = (item) => {
-  console.log('重新生成消息:', item)
+  if (isRegenerateDisabled.value) return
+  emit('regenerate', item)
 }
 
 // 复制
@@ -240,6 +291,7 @@ const handleCopy = (item) => {
 
 // 长按事件
 const onPointerDown = (e, item) => {
+  if (selectionMode.value) return
   if (modalStore.pageModals.ChatListPage.messageOptionMenu.visible) return
   if (modalStore.pageModals.ChatListPage.overlay.visible) return
   if (e.pointerType === 'mouse' && e.button !== 0) return
@@ -299,15 +351,17 @@ onBeforeUnmount(() => cancelLongPress(true))
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  box-sizing: border-box;
   animation: fadeIn 0.25s ease-out;
+  transition: padding-left 260ms cubic-bezier(0.22, 1, 0.36, 1);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
 
-.ai-message {
-  margin-right: auto;
-  max-width: 90%;
+.ai-message.is-selecting {
+  padding-left: 30px;
+  box-sizing: border-box;
 }
 
 .user-message {
@@ -335,7 +389,9 @@ onBeforeUnmount(() => cancelLongPress(true))
   word-wrap: break-word;
   word-break: break-word;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  max-width: 95%;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 85%;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -380,6 +436,12 @@ onBeforeUnmount(() => cancelLongPress(true))
   border-left: 6px solid #07c160;
 }
 
+/* 隐藏头像时气泡不再需要小箭头 */
+.message-item.no-avatar .message-bubble::before,
+.message-item.no-avatar .message-bubble::after {
+  display: none;
+}
+
 .message-content {
   min-height: 24px;
   display: block;
@@ -410,6 +472,24 @@ onBeforeUnmount(() => cancelLongPress(true))
 
 .regenerate-btn {
   margin-left: auto;
+}
+
+.regenerate-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.regenerate-btn.regenerating .action-icon {
+  animation: regenerate-spin 1s linear infinite;
+}
+
+@keyframes regenerate-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .action-btn {
@@ -464,7 +544,6 @@ onBeforeUnmount(() => cancelLongPress(true))
 
 @media (max-width: 480px) {
   .message-item {
-    max-width: 92%;
     gap: 10px;
   }
   .message-avatar {

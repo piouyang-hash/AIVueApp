@@ -173,7 +173,4 @@ const handleBack = () => {
   border-radius: 3px;
 }
 
-.agreement-content::-webkit-scrollbar-thumb:hover {
-  background: var(--gray-500);
-}
 </style>

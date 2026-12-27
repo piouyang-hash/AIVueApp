@@ -1,5 +1,8 @@
 import {
     listUserNormalSessionsApi,
+    getSystemSessionApi,
+    clearActiveSessionsApi,
+    activateChatSessionApi,
     deleteChatSessionApi,
     untopChatSessionApi, topChatSessionApi,
 } from "@/api/ai_chat/ai_chat.session.api.js";
@@ -12,6 +15,31 @@ import {handleApiResponse} from "@/api/constants/ApiFunctionCommon.js";
  */
 export async function getUserNormalSessions() {
     return handleApiResponse(listUserNormalSessionsApi);
+}
+
+/**
+ * 获取当前登录用户的系统级会话（纯查询，不创建、不切换活跃会话）
+ * @returns {AiChatSession} - 成功返回系统级会话，失败抛出错误
+ */
+export async function getSystemSession() {
+    return handleApiResponse(getSystemSessionApi);
+}
+
+/**
+ * 清空当前用户的全部活跃会话状态（登录后进入空白新对话页使用）
+ * @returns {number} - 被关闭的会话行数
+ */
+export async function clearActiveSessions() {
+    return handleApiResponse(clearActiveSessionsApi);
+}
+
+/**
+ * 切换当前活跃会话
+ * @param {string} sessionUuid - 会话UUID
+ * @returns {AiChatSession} - 成功返回激活后的会话，失败抛出错误
+ */
+export async function activateChatSession(sessionUuid) {
+    return handleApiResponse(activateChatSessionApi, sessionUuid);
 }
 
 /**

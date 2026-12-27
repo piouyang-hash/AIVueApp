@@ -114,9 +114,6 @@ const goToCancelAccount = () => {
   box-shadow: 0 1px 3px var(--shadow-color);
 }
 
-.setting-item:hover {
-  background-color: rgba(0, 0, 0, 0.03);
-}
 
 .item-text {
   font-size: 16px;

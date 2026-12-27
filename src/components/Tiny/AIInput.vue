@@ -294,10 +294,6 @@ const handleSendMessage = (e) => {
   min-height: 30px;
 }
 
-.input-box::-webkit-scrollbar-thumb:hover {
-  background-color: var(--gray-400);
-  background-clip: padding-box; /* hover 时也要保持 clip */
-}
 
 /* 圆形发送按钮 */
 .send-btn {

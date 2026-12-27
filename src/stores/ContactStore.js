@@ -14,10 +14,11 @@ export const useContactStore = defineStore('contact', () => {
     // ============== 智能体创建/编辑 响应式表单实体（核心） ==============
     // 字段完全对齐：页面表单 + 后端 AiRole 实体
     const agentForm = ref({
-        roleDesc: '',                // 智能体名称（对应页面 name）
-        personaCore: '',             // 核心人设（对应页面 corePersona）
-        personaTone: '',              // 语气风格（对应页面 tone）
-        visibleScope: 0,             // 可见范围：0-私有 1-公开（对应页面isPublic）
+        name: '',                    // 角色名称（展示给用户看）
+        roleDesc: '',                // 角色简介（展示给用户看）
+        personaCore: '',             // 核心人设（给 AI 用）
+        personaTone: '',             // 语气风格
+        visibleScope: 0,             // 可见范围：0-私有 1-公开
         roleStatus: 0,               // 角色状态：0-草稿 1-发布
     })
 
@@ -44,6 +45,7 @@ export const useContactStore = defineStore('contact', () => {
     // ============== 重置智能体表单（创建完成/取消时清空） ==============
     const resetAgentForm = () => {
         agentForm.value = {
+            name: '',
             roleDesc: '',
             personaCore: '',
             personaTone: '',

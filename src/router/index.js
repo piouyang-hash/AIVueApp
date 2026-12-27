@@ -28,16 +28,13 @@ const FeedbackPage = () => import('@/components/MyPage/MyHomePageComponents/Feed
 const MySettingsPageMain = () => import('@/components/MyPage/MyHomePageComponents/MySettingPageComponents/MySettingPageMain.vue');
 
 // 原有示例（保留参考）
-const AppIntroduction = () => import('@/views/AppIntroduction.vue') // 应用介绍主页
-const TestPage = () => import('@/views/TestPage.vue')
-const Personal = () => import('@/views/Personal.vue') // 个人中心页面
+const AppSplash = () => import('@/views/AppSplash.vue') // 应用开屏/全局页面外壳
 const LoginRegisterPage = () => import('@/components/SplashPage/LoginRegisterPage.vue') // 登录注册页面组件（路径请根据你的实际文件位置调整）
 const HomeLoginPage = () => import('@/components/SplashPage/HomeLoginPage.vue')
 const HomeRegisterPage = () => import('@/components/SplashPage/HomeRegisterPage.vue')
 const HomeChat = () => import('@/components/SplashPage/HomeChat.vue')
 
-const ChatList = () => import('@/components/AiSession/ChatList.vue') // AI会话列表组件
-const AiChat = () => import('@/components/AiSession/AiChat/AIChat.vue') // AI会话列表组件
+const AiChat = () => import('@/components/AiSession/AiChat/AIChat.vue') // AI会话详情组件
 const AiSettings = () => import('@/components/AiSession/AiChat/AiSettings.vue')
 
 const WeAgent = () => import('@/components/WeAgent/WeAgent.vue')
@@ -54,35 +51,29 @@ const Message = () => import('@/components/Message/Message.vue') // 消息组件
 // 第二步：路由规则配置（引用上述变量 + 添加 meta 配置）
 const routes = [
     {
-        path: '/',          // 默认根路径
-        name: 'AppIntroduction',
-        component: AppIntroduction, // 引用懒加载变量
-        // 路由 meta 配置（可自定义字段，用于页面标题、权限、描述等）
-        meta: {
-            title: '应用介绍 - 首页', // 页面标题
-            description: '这是应用的介绍主页，展示核心功能与使用说明' // 页面描述
-        }
+        path: '/',
+        redirect: { name: 'LoginRegisterPage' }
     },
     {
-        path: '/test',
-        name: 'TestPage',
-        component: TestPage,
-        meta: {
-            title: '功能测试页面',
-            description: '支付宝支付、接口调用专用测试页面'
-        }
+        // 兼容旧地址：/personal/... 统一重定向到 /splash/...
+        path: '/personal/:pathMatch(.*)*',
+        redirect: (to) => ({
+            path: `/splash${to.path.slice('/personal'.length)}`,
+            query: to.query,
+            hash: to.hash
+        })
     },
     {
-        path: '/personal',
-        name: 'Personal',
-        component: Personal, // 引用懒加载变量
+        path: '/splash',
+        name: 'AppSplash',
+        component: AppSplash,
         meta: {
-            title: '个人中心', // 页面标题
-            description: '个人中心页面，展示用户信息与设置'
+            title: '应用开屏', // 应用开屏/全局页面外壳
+            description: '承载登录开屏及后续聊天、联系人、我的等页面的应用外壳'
         },
         children: [
             {
-                path: '', // 完整路径：/personal/（可自定义路径）
+                path: '', // 完整路径：/splash/
                 name: 'LoginRegisterPage',
                 component: LoginRegisterPage,
                 meta: {
@@ -129,21 +120,9 @@ const routes = [
                     // 不添加 requiresAuth：游客页不鉴权
                 }
             },
+            // 微智能路由配置（放在 personal 子路由数组中）
             {
-                path: 'chat-list', // 完整路径：/personal/chat-list
-                name: 'ChatListPage',
-                component: ChatList,
-                meta: {
-                    title: 'AI会话列表',
-                   //  keepAlive: true,
-                    description: '展示用户的AI会话记录',
-                    branch: 'ChatListPage', // 新增branch字段
-                    requiresAuth: true // 新增：需要鉴权
-                }
-            },
-            // 微智能路由配置（放在 personal 子路由数组中，和 ChatListPage 同级）
-            {
-                path: 'we-agent', // 完整路径：/personal/we-agent
+                path: 'we-agent', // 完整路径：/splash/we-agent
                 name: 'WeAgentPage',
                 component: WeAgent,
                 meta: {
@@ -162,6 +141,7 @@ const routes = [
                     description: '展示单个AI会话的聊天记录',
                     branch: 'ChatListPage',
                     showFooterNav: false,
+                    keepAlive: true, // 缓存聊天页实例，去个人主页再返回保留抽屉/展开状态
                     requiresAuth: true // 新增：需要鉴权
                 },
                 props: true // 保持props:true，组件内可直接通过props接收sessionUuid参数
@@ -180,7 +160,7 @@ const routes = [
                 // 移除 props: true（核心修改：不再开启props传参）
             },
             {
-                path: 'contact', // 完整路径：/personal/contact
+                path: 'contact', // 完整路径：/splash/contact
                 name: 'ContactPage', // 定档名称
                 component: ContactList,
                 meta: {
@@ -192,7 +172,7 @@ const routes = [
             },
             // 👇 新增：平行嵌套页面（非子路由，同级路由 + 路径嵌套）
             {
-                path: 'contact/profile', // 完整路径：/personal/contact/profile（路径嵌套）
+                path: 'contact/profile', // 完整路径：/splash/contact/profile（路径嵌套）
                 name: 'ContactProfilePage', // 唯一路由名称（避免冲突）
                 component: ContactProfile, // 懒加载组件
                 meta: {
@@ -203,7 +183,7 @@ const routes = [
                 }
             },
             {
-                path: 'contact/edit', // 完整路径：/personal/contact/edit
+                path: 'contact/edit', // 完整路径：/splash/contact/edit
                 name: 'ContactEditProfilePage', // 唯一名称，无冲突
                 component: EditProfile, // 懒加载组件
                 meta: {
@@ -215,7 +195,7 @@ const routes = [
                 }
             },
             {
-                path: 'contact/agent-store', // 完整路径：/personal/contact/agent-store
+                path: 'contact/agent-store', // 完整路径：/splash/contact/agent-store
                 name: 'AgentStorePage', // 唯一路由名
                 component: AgentStore, // 懒加载组件
                 meta: {
@@ -226,7 +206,7 @@ const routes = [
                 }
             },
             {
-                path: 'contact/agent-detail', // 完整路径：/personal/contact/agent-detail
+                path: 'contact/agent-detail', // 完整路径：/splash/contact/agent-detail
                 name: 'AgentDetailPage', // 唯一路由名
                 component: AgentDetail, // 懒加载组件
                 meta: {
@@ -237,7 +217,7 @@ const routes = [
                 }
             },
             {
-                path: 'message', // 完整路径：/personal/message
+                path: 'message', // 完整路径：/splash/message
                 name: 'MessagePage',
                 component: Message,
                 meta: {
@@ -430,10 +410,9 @@ const router = createRouter({
     routes
 })
 
-// 全局前置守卫：登录校验 + 页面标题 + 底部导航控制
+// 全局前置守卫：登录校验 + 页面标题
 router.beforeEach((to, from, next) => {
     const userStore = useUserStore()
-    const pageStore = usePageStore()  // 获取页面状态 store
 
     // 🌟 核心修改：从路径判断改为路由名称判断
     // 登录页：name === 'HomeLoginPage'
@@ -462,12 +441,7 @@ router.beforeEach((to, from, next) => {
         document.title = to.meta.title
     }
 
-    // 4. 新增：根据路由 meta 控制底部导航栏显示/隐藏
-    // 如果路由配置了 showFooterNav，就用它；否则默认显示（true）
-    const shouldShowFooterNav = to.meta.showFooterNav ?? true
-    pageStore.setFooterNavVisible(shouldShowFooterNav)
-
-    // 5. 正常放行
+    // 4. 正常放行
     next()
 })
 

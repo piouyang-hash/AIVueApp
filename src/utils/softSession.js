@@ -35,6 +35,21 @@ export function getChatSessionLevel(item) {
 }
 
 /**
+ * 把后端返回的时间/时间戳统一转成毫秒时间戳
+ * 兼容：ISO 时间、yyyy-MM-dd HH:mm:ss、毫秒时间戳字符串/数字
+ */
+function toTimestamp(value) {
+    if (value === null || value === undefined || value === '') return 0
+    if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+
+    const text = String(value).trim()
+    if (/^\d+$/.test(text)) return Number(text)
+
+    const parsed = Date.parse(text.replace(' ', 'T'))
+    return Number.isNaN(parsed) ? 0 : parsed
+}
+
+/**
  * 🔥 核心2：会话列表排序比较器（抽离独立函数，直接给sort用）
  * @param {Object} a - 会话A
  * @param {Object} b - 会话B
@@ -56,9 +71,9 @@ export function compareChatSessions(a, b) {
         return timeB.localeCompare(timeA)
     }
 
-    // 规则3：所有同级按创建时间倒序
-    const timeA = new Date(a.createTime).getTime()
-    const timeB = new Date(b.createTime).getTime()
+    // 规则3：所有同级按最后聊天时间倒序，缺失时兜底创建时间
+    const timeA = toTimestamp(a.updateTime) || toTimestamp(a.createTime)
+    const timeB = toTimestamp(b.updateTime) || toTimestamp(b.createTime)
     return timeB - timeA
 }
 

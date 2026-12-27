@@ -359,9 +359,6 @@ const goToLogin = () => {
   transition: background-color 0.2s ease;
 }
 
-.form-card:hover {
-  background-color: var(--card-hover, #f9fafb);
-}
 
 /* 标签 */
 .form-label {
@@ -495,12 +492,6 @@ const goToLogin = () => {
   font-weight: 500;
 }
 
-.send-code-btn:hover:not(:disabled) {
-  background: linear-gradient(90deg, var(--primary-color, #3b82f6), var(--secondary-color, #2563eb));
-  color: white;
-  box-shadow: 0 2px 8px rgba(73, 80, 87, 0.2);
-  transform: translateY(-1px);
-}
 
 .send-code-btn:disabled {
   background-color: var(--gray-100, #f3f4f6);
@@ -532,11 +523,6 @@ const goToLogin = () => {
   box-shadow: 0 4px 12px color-mix(in srgb, var(--primary-color, #3b82f6) 15%, transparent);
 }
 
-.submit-btn:hover {
-  filter: brightness(0.9);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary-color, #3b82f6) 20%, transparent);
-}
 
 .submit-btn:active {
   transform: translateY(0);

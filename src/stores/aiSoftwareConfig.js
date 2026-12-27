@@ -11,7 +11,10 @@ export const useAiSoftwareConfigStore = defineStore('aiSoftwareConfig', () => {
     // 2. AI消息切分开关
     const isSplitMessageEnabled = ref(false)
 
-    // 3. 主题设置 (可选扩展)
+    // 3. 聊天消息携带头像开关（默认开启）
+    const isShowAvatarEnabled = ref(true)
+
+    // 4. 主题设置 (可选扩展)
     const theme = ref('light') // 'light' | 'dark'
 
     // 4. 其他通用配置 (可自行扩展)
@@ -26,6 +29,11 @@ export const useAiSoftwareConfigStore = defineStore('aiSoftwareConfig', () => {
     // 🔥 新增：切换AI消息切分开关
     const toggleSplitMessage = () => {
         isSplitMessageEnabled.value = !isSplitMessageEnabled.value
+    }
+
+    // 切换聊天消息携带头像开关
+    const toggleShowAvatar = () => {
+        isShowAvatarEnabled.value = !isShowAvatarEnabled.value
     }
 
     // 直接设置智能体状态
@@ -46,9 +54,12 @@ export const useAiSoftwareConfigStore = defineStore('aiSoftwareConfig', () => {
         isAgentEnabled.value = res?.activeChatMode !== 0
         // 🔥 新增：解析消息切分模式（和主动聊天逻辑完全对齐）
         isSplitMessageEnabled.value = res?.splitAiMessage !== 0
+        // 解析聊天消息携带头像开关（默认开启）
+        isShowAvatarEnabled.value = res?.showAvatar !== 0
 
         console.log('解析智能体开关状态：', isAgentEnabled.value)
         console.log('解析消息切分开关状态：', isSplitMessageEnabled.value)
+        console.log('解析携带头像开关状态：', isShowAvatarEnabled.value)
     }
 
     // 重置所有设置
@@ -59,17 +70,21 @@ export const useAiSoftwareConfigStore = defineStore('aiSoftwareConfig', () => {
         language.value = 'zh-CN'
         // 🔥 新增：重置消息切分开关为默认关闭
         isSplitMessageEnabled.value = false
+        // 携带头像默认开启
+        isShowAvatarEnabled.value = true
     }
 
     return {
         // State
         isAgentEnabled,
         isSplitMessageEnabled,
+        isShowAvatarEnabled,
         theme,
         language,
         // Actions
         toggleAgent,
         toggleSplitMessage,
+        toggleShowAvatar,
         fetchAiConfig,
         setAgentStatus,
         setTheme,

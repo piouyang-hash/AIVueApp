@@ -182,9 +182,6 @@ const handleChatScroll = (e) => {
 .chat-list.scroll-show::-webkit-scrollbar-thumb {
   background: rgba(150, 150, 150, 0.3);
 }
-.chat-list.scroll-show::-webkit-scrollbar-thumb:hover {
-  background: rgba(150, 150, 150, 0.5);
-}
 
 /* 以下所有样式完全保留，无任何修改 */
 .chat-item {
@@ -223,11 +220,6 @@ const handleChatScroll = (e) => {
   background-color: #00c853;
   z-index: 1;
   pointer-events: none;
-}
-.chat-item:hover {
-  background-color: var(--gray-50);
-  border-color: var(--gray-200);
-  box-shadow: 0 2px 8px var(--shadow-color);
 }
 .avatar {
   width: 48px;

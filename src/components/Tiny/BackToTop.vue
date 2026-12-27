@@ -108,9 +108,6 @@ watch(() => props.scrollContainer, (newVal) => {
   padding: 0;
 }
 
-.back-to-top:hover {
-  opacity: 1;
-}
 
 /* SVG图标样式：居中+适配按钮大小 */
 .up-arrow-icon {

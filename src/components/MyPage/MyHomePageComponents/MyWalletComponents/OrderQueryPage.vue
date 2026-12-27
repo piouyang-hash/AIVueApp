@@ -313,9 +313,6 @@ function formatDateTime(timeStr) {
   transition: background-color 0.2s ease;
 }
 
-.tutorial-btn:hover {
-  background-color: #cc5200;
-}
 
 /* 信息模块通用样式 */
 .info-section {

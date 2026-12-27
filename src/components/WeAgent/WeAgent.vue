@@ -129,8 +129,4 @@ const handleToggleAgent = () => {
 }
 
 /* 按钮hover效果 */
-.agent-btn:not(:disabled):hover {
-  opacity: 0.9;
-  transform: translateY(-1px);
-}
 </style>

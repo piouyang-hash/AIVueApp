@@ -88,10 +88,6 @@ const handleClose = () => {
   border-radius: 4px;
 }
 
-.close-btn:hover {
-  color: var(--text-primary);
-  background: rgba(0,0,0,0.05); /* 点击反馈 */
-}
 
 .tip-text {
   color: var(--text-secondary);

@@ -24,6 +24,8 @@
     --bg2-color: var(--gray-300);
     --green-line: rgb(209, 232, 194);
     --green-line-rgb: 209, 232, 194;
+    --green-soft: rgb(233, 243, 229);              /* 极淡绿底（不透明）：ACTIVE 会话上下层共用背景 */
+    --green-border: rgba(55, 178, 77, 0.22);      /* 淡绿描边 */
     --card-bg: var(--gray-100);
     --card-hover: rgb(255, 255, 255);
     --text-primary: var(--gray-800);
@@ -86,6 +88,8 @@
     --border-color: rgba(255,255,255,0.12);
     --shadow-color: rgba(0,0,0,0.3);
     --green-line: #2a472e;
+    --green-soft: rgb(25, 43, 31);                 /* 极淡绿底（不透明）：ACTIVE 会话上下层共用背景 */
+    --green-border: rgba(74, 222, 128, 0.28);     /* 淡绿描边 */
     --error-color: #f06565;
     --success-color: #4ade80;
 
@@ -159,6 +163,16 @@ body {
     background-color: var(--bg-color);
     color: var(--text-primary);
     font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+/* 关闭移动端浏览器给可点击元素自带的点击高亮（安卓 Chrome/WebView 默认是蓝色蒙层），
+   按压反馈统一由各组件的 :active 控制 */
+html,
+body,
+*,
+*::before,
+*::after {
+    -webkit-tap-highlight-color: transparent;
 }
 
 /* 聊天页切分模式会动态注入 * { margin: 0 !important; }，

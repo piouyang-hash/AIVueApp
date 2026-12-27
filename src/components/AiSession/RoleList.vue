@@ -53,8 +53,8 @@
             >
           </div>
           <div class="role-info">
-            <h3 class="role-title">{{ item.roleDesc }}</h3>
-            <p class="role-desc">{{ item.personaTone }} · {{ item.personaCore.slice(0, 20) }}...</p>
+            <h3 class="role-title">{{ item.name || item.roleDesc }}</h3>
+            <p class="role-desc">{{ item.roleDesc }}</p>
           </div>
           <div class="role-time">{{ formatTime(item.createTime) }}</div>
         </div>
@@ -275,7 +275,7 @@ const handleClickRole = async (e, item) => {
     closeSlide()
     return
   }
-  console.log('点击了AI角色：', item.roleDesc, 'roleId：', item.roleId);
+  console.log('点击了AI角色：', item.name || item.roleDesc, 'roleId：', item.roleId);
   aiRoleStore.toggleExpandRole(item.roleId);
   console.log('当前角色-会话映射表 roleSessionMap：', chatDomainStore.roleSessionMap);
 };

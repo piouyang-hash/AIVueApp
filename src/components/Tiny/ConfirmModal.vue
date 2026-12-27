@@ -240,9 +240,6 @@ onUnmounted(() => {
   letter-spacing: 0;
 }
 
-.delete-session-confirm-btn:hover {
-  filter: brightness(0.94);
-}
 
 .delete-session-confirm-btn:active {
   filter: brightness(0.87);
@@ -264,10 +261,6 @@ onUnmounted(() => {
   font-weight: 500;
 }
 
-.delete-session-cancel-btn:hover {
-  background: var(--card-bg, var(--gray-100, #e9ecef));
-  color: var(--text-primary, var(--gray-800, #212529));
-}
 
 .delete-session-cancel-btn:active {
   background: var(--gray-200, #dee2e6);
@@ -318,11 +311,6 @@ onUnmounted(() => {
   transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
 }
 
-.modal-close-btn:hover {
-  background: var(--gray-200, #dee2e6);
-  color: var(--text-primary, var(--gray-800, #212529));
-  transform: translateY(-50%) scale(0.96);
-}
 
 .modal-close-btn:active {
   transform: translateY(-50%) scale(0.92);
@@ -451,11 +439,6 @@ onUnmounted(() => {
   border-color: var(--border-color, rgba(0, 0, 0, 0.2));
 }
 
-.cancel-btn:hover {
-  background: var(--gray-100, #e9ecef);
-  border-color: var(--gray-300, #ced4da);
-  transform: translateY(-1px);
-}
 
 .cancel-btn:active {
   background: var(--gray-200, #dee2e6);
@@ -469,12 +452,6 @@ onUnmounted(() => {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-.confirm-btn:hover {
-  background: #363c42;
-  border-color: #363c42;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(var(--primary-color-rgb, 67, 74, 80), 0.25);
-}
 
 .confirm-btn:active {
   background: #292e33;

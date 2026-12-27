@@ -209,10 +209,6 @@ const handleCreateOrder = async () => {
   border-color: transparent;
 }
 
-.reason-item:hover:not(.active) {
-  border-color: var(--accent-color);
-  color: var(--text-primary);
-}
 
 /* 按钮组 */
 .btn-group {
@@ -237,12 +233,6 @@ const handleCreateOrder = async () => {
   cursor: pointer;
 }
 
-.cancel-btn:hover {
-  background-color: var(--card-hover);
-  border-color: var(--accent-color);
-  box-shadow: 0 4px 8px rgba(var(--accent-color-rgb), 0.1);
-  transform: translateY(-1px);
-}
 
 /* 创建订单按钮：黑底白字（和充值挡位卡片样式一致） */
 .create-btn {

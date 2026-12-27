@@ -156,7 +156,4 @@ const sendMsg = () => {
   background-color: var(--gray-300);
   cursor: not-allowed;
 }
-.send-btn:hover:not(:disabled) {
-  background-color: var(--gray-700);
-}
 </style>

@@ -19,22 +19,24 @@
       <form @submit.prevent="handleLogin">
         <div class="input-group">
           <label for="email">邮箱</label>
-          <input
-              id="email"
-              type="email"
-              v-model="email"
-              placeholder="请输入邮箱地址"
-              required
-              @blur="validateEmail"
-          />
-          <div class="email-input-icon">
-            <!-- 保留原有雪碧图组件 -->
-            <SvgIcon
-                :icon-class="'email'"
-                size="20px"
-                className="icon"
-                color="var(--text-tertiary)"
+          <div class="email-input-wrapper">
+            <input
+                id="email"
+                type="email"
+                v-model="email"
+                placeholder="请输入邮箱地址"
+                required
+                @blur="validateEmail"
             />
+            <div class="email-input-icon">
+              <!-- 保留原有雪碧图组件 -->
+              <SvgIcon
+                  :icon-class="'email'"
+                  size="20px"
+                  className="icon"
+                  color="var(--text-tertiary)"
+              />
+            </div>
           </div>
           <!-- 新增邮箱错误提示 -->
           <p class="error-tip" v-if="emailError">{{ emailError }}</p>
@@ -105,6 +107,7 @@ import Eyes from "@/components/Tiny/eyes.vue";
 import { useToastStore } from '@/stores/toastStore'
 import { loginService } from "@/services/auth.service.js";
 import { initWebSocketService } from '@/services/heartbeat.service.js'
+import { openInitialSession } from '@/utils/openInitialSession.js'
 
 import bgImage from '@/static/images/FirstL.webp';
 
@@ -206,10 +209,10 @@ const handleLogin = async () => {
       localStorage.removeItem('savedEmail')
     }
 
-    // 登录成功提示+初始化WebSocket+跳转首页
+    // 登录成功提示+初始化WebSocket+进入当前活跃会话聊天页
     toast.show('登录成功', "success")
     await initWebSocketService()
-    await router.push({name: "MyHomePageMain"})
+    await openInitialSession(router)
   } catch (error) {
     console.error('登录错误详情：', error)
     toast.show('登录失败，请检查账号密码', "error")
@@ -425,10 +428,16 @@ onMounted(() => {
   box-shadow: 0 0 0 3px rgba(75, 85, 99, 0.1);
 }
 
+.email-input-wrapper {
+  position: relative;
+  width: 100%;
+}
+
 .email-input-icon {
   position: absolute;
   left: 16px;
-  top: 43px;
+  top: 50%;
+  transform: translateY(-50%);
   color: #9ca3af;
   pointer-events: none; /* 防止遮挡输入框点击 */
 }
@@ -484,9 +493,6 @@ onMounted(() => {
   text-decoration: none;
 }
 
-.forgot-password:hover {
-  text-decoration: underline;
-}
 
 /* 登录按钮 */
 .login-btn {
@@ -547,10 +553,6 @@ onMounted(() => {
   transition: all 0.2s ease;
 }
 
-.register-btn:hover {
-  border-color: #9ca3af;
-  background-color: #f9fafb;
-}
 
 /* 底部信息（背景低调 + 文字突出） */
 .footer {

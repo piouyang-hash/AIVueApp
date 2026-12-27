@@ -133,9 +133,6 @@ const handleOrderDetail = () => {
   transition: background-color 0.2s ease;
 }
 
-.balance-card:hover {
-  background-color: var(--card-hover);
-}
 
 .balance-label {
   color: var(--text-secondary);
@@ -172,10 +169,6 @@ const handleOrderDetail = () => {
   cursor: pointer;
 }
 
-.recharge-btn:hover {
-  background-color: var(--gray-700);
-  transform: translateY(-2px);
-}
 
 .recharge-btn:active {
   transform: translateY(0);

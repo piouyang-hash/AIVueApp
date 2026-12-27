@@ -54,9 +54,15 @@ export const useAiMessageReceiverStore = defineStore('aiMessageReceiver', {
                         aiChunk,
                         // 🔥 首帧：sessionUuid在前，meta元数据（原业务逻辑1:1还原）
                         (sessionUuid, meta) => {
+                            const metaTaskId = meta.taskId
+                            // 重新生成：先登记任务与目标消息，再创建流式气泡
+                            if (meta.regenerate === true) {
+                                aiMessageStore.bindRegenerateTask(sessionUuid, metaTaskId, meta.aiMessageId)
+                                aiMessageTaskStore.addSessionTask(sessionUuid, metaTaskId)
+                            }
                             // 直接使用回调的sessionUuid，替代原targetSessionUuid
-                            aiMessageStore.createAiReplyMessage(sessionUuid, meta, meta.taskId)
-                            aiMessageStore.fillTempMessage(sessionUuid, meta, meta.taskId)
+                            aiMessageStore.createAiReplyMessage(sessionUuid, meta, metaTaskId)
+                            aiMessageStore.fillTempMessage(sessionUuid, meta, metaTaskId)
                         },
                         // 🔥 文本帧：sessionUuid在前，content对象（原业务逻辑1:1还原）
                         (sessionUuid, content) => {
@@ -65,10 +71,16 @@ export const useAiMessageReceiverStore = defineStore('aiMessageReceiver', {
                         },
                         // 🔥 结束帧：sessionUuid在前，taskId在后（删除所有断连逻辑，仅保留业务）
                         (sessionUuid, taskId) => {
+                            const isRegenerateTask = aiMessageStore.isRegenerateTask(sessionUuid, taskId)
                             aiMessageTaskStore.updateSessionTaskStatus(sessionUuid, taskId, 'finished')
                             // 🔥 在这里调用：清理用户等待消息（写入会话 + 去重）
                             aiMessageStore.clearWaitingUserMessage(sessionUuid, taskId)
-                            aiMessageStore.clearStreamingMessageByUuid(sessionUuid, taskId)
+                            if (isRegenerateTask) {
+                                // 重新生成成功才覆盖旧回答；空回复会自动保留旧回答
+                                aiMessageStore.finishRegenerateStream(sessionUuid, taskId)
+                            } else {
+                                aiMessageStore.clearStreamingMessageByUuid(sessionUuid, taskId)
+                            }
                             console.log('🔚 任务完成：', taskId)
                             // ✅ 长连接：删除所有断开连接/清理连接池的代码
                         },
@@ -83,11 +95,16 @@ export const useAiMessageReceiverStore = defineStore('aiMessageReceiver', {
                             }
 
                             // 1. 任务状态修改为 error
+                            const isRegenerateTask = aiMessageStore.isRegenerateTask(sessionUuid, taskId)
                             aiMessageTaskStore.updateSessionTaskStatus(sessionUuid, taskId, 'error');
                             // 2. 回写用户等待消息
                             aiMessageStore.clearWaitingUserMessage(sessionUuid, taskId);
-                            // 3. 回写AI错误消息（错误帧正常回写）
-                            aiMessageStore.clearStreamingMessageByUuid(sessionUuid, taskId);
+                            // 3. 重新生成失败不覆盖旧回答；普通消息保持原有错误回写逻辑
+                            if (isRegenerateTask) {
+                                aiMessageStore.abortRegenerateStream(sessionUuid, taskId);
+                            } else {
+                                aiMessageStore.clearStreamingMessageByUuid(sessionUuid, taskId);
+                            }
 
                             // 打印完整错误日志
                             console.error('❌ AI 生成错误：', errorContent, '｜ 会话UUID：', sessionUuid, '｜ 任务ID：', taskId);

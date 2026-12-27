@@ -156,9 +156,6 @@ const handleConfirm = async () => {
   color: var(--gray-50); /* 白色文字 */
 }
 
-.btn-cancel:hover {
-  background-color: var(--gray-700); /* 更深的颜色 */
-}
 
 /* 确认退出按钮（浅色，弱化） */
 .btn-confirm {
@@ -167,9 +164,6 @@ const handleConfirm = async () => {
   border: 1px solid var(--border-color); /* 加边框更弱化 */
 }
 
-.btn-confirm:hover {
-  background-color: var(--gray-200); /* 稍微加深 */
-}
 
 .modal-enter-from {
   opacity: 0;

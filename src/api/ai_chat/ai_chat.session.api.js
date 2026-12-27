@@ -13,6 +13,43 @@ export async function listUserNormalSessionsApi() {
 }
 
 /**
+ * 获取当前登录用户的系统级会话（纯查询，不创建、不切换活跃会话）
+ * 对应后端：GET /ai/chat/session/system
+ * @returns {Promise<Object>} - 响应：{success: boolean, data: AiChatSession, msg: string}
+ */
+export async function getSystemSessionApi() {
+    return withAuth(aiChatRequest, {
+        url: '/ai/chat/session/system',
+        method: 'GET'
+    })
+}
+
+/**
+ * 清空当前用户的全部活跃会话状态（登录后进入空白新对话页使用）
+ * 对应后端：POST /ai/chat/session/active/clear
+ * @returns {Promise<Object>} - 响应：{success: boolean, data: number, msg: string}
+ */
+export async function clearActiveSessionsApi() {
+    return withAuth(aiChatRequest, {
+        url: '/ai/chat/session/active/clear',
+        method: 'POST'
+    })
+}
+
+/**
+ * 切换当前活跃会话
+ * 对应后端：POST /ai/chat/session/{sessionUuid}/activate
+ * @param {string} sessionUuid - 会话UUID
+ * @returns {Promise<Object>} - 响应：{success: boolean, data: AiChatSession, msg: string}
+ */
+export async function activateChatSessionApi(sessionUuid) {
+    return withAuth(aiChatRequest, {
+        url: `/ai/chat/session/${sessionUuid}/activate`,
+        method: 'POST'
+    })
+}
+
+/**
  * 置顶指定AI聊天会话
  * 对应后端：POST /ai/chat/session/{sessionUuid}/top
  * @param {string} sessionUuid - 会话UUID（标准UUIDv4格式）

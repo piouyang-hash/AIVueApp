@@ -177,6 +177,7 @@ const menuItems = [
 // 菜单点击处理
 const handleMenuClick = async (type) => {
   const currentItem = menu.currentItem // 拿到当前长按的消息项
+  let pendingSelectionKey = ''
   console.log('菜单操作：', type, currentItem)
 
   // ======================================
@@ -229,16 +230,11 @@ const handleMenuClick = async (type) => {
       // 后续写删除逻辑
       break
     case 'select':
-      // 👇👇👇 这里就是你要的：打印元素高度
-      const messageDom = modalStore.pageModals.ChatListPage.messageOptionMenu.element
-      if (messageDom) {
-        console.log('📏 当前选中消息元素的高度：', messageDom.offsetHeight + 'px')
-        console.log('🎯 选中的消息项：', currentItem)
-      } else {
-        console.log('⚠️ 未获取到消息DOM元素')
-      }
-      console.log('🍽️ 菜单选项组件自身高度：', menuHeight.value + 'px')
-      ElMessage.success('已选中消息')
+      pendingSelectionKey = messageStore.buildSelectionKey(
+          currentItem,
+          configStore.isSplitMessageEnabled
+      )
+      console.log('进入消息选择模式：', pendingSelectionKey)
       break
     case 'reply':
       console.log('↩️ 回复消息：', currentItem)
@@ -257,6 +253,13 @@ const handleMenuClick = async (type) => {
   // 关闭消息选项遮罩
   modalStore.hideOverlay()
   messageStore.setActiveMessageId(null)
+
+  // 等遮罩里的消息收回列表后再进入选择模式，保证第一条也能看到推入动画
+  if (pendingSelectionKey) {
+    setTimeout(() => {
+      messageStore.enterSelection(pendingSelectionKey)
+    }, 220)
+  }
 }
 
 // 🔥 新增：选中长条控制
@@ -307,9 +310,6 @@ watch(() => menu.visible, (isVisible) => {
   transition: background-color 0.15s ease;
 }
 
-.menu-item:hover {
-  background-color: #3a3a3c;
-}
 
 .menu-text {
   font-size: 14px;

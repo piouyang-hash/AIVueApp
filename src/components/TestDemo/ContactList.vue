@@ -177,9 +177,6 @@ const handleAddContact = () => {
   border-radius: 8px;
 }
 
-.contact-item:hover {
-  background-color: var(--card-hover);
-}
 
 .avatar {
   width: 42px;

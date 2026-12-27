@@ -39,18 +39,31 @@
 
     <!-- 新建表单模块 -->
     <div class="profile-bio agent-form">
-      <!-- 智能体名称 → 绑定 roleDesc -->
+      <!-- 角色名称 → 绑定 name -->
       <div class="form-item">
         <label>智能体名称</label>
         <input
-            v-model="agentForm.roleDesc"
+            v-model="agentForm.name"
             type="text"
             class="form-input"
             placeholder="请输入智能体名称"
+            @input="validateRoleName"
+            @blur="validateRoleNameBlur"
+        />
+        <p class="error-tip" v-if="roleNameError">{{ roleNameError }}</p>
+      </div>
+
+      <!-- 角色简介 → 绑定 roleDesc（给用户看的介绍） -->
+      <div class="form-item">
+        <label>角色简介</label>
+        <textarea
+            v-model="agentForm.roleDesc"
+            class="form-textarea"
+            placeholder="请输入角色简介，展示给用户看"
+            rows="2"
             @input="validateRoleDesc"
             @blur="validateRoleDescBlur"
-        />
-        <!-- 错误提示（完全按照你的示例格式） -->
+        ></textarea>
         <p class="error-tip" v-if="roleDescError">{{ roleDescError }}</p>
       </div>
 
@@ -122,7 +135,8 @@ const router = useRouter()
 const contactStore = useContactStore()
 const { agentForm } = storeToRefs(contactStore)
 
-// 🔥 新增：智能体名称错误提示
+// 🔥 角色名称/角色简介错误提示
+const roleNameError = ref('')
 const roleDescError = ref('')
 const personaCoreError = ref('')   // 核心人设错误
 
@@ -151,30 +165,45 @@ const handleAvatarChange = (e) => {
   reader.readAsDataURL(file)
 }
 
-// ==================== 智能体名称验证 ====================
+// ==================== 角色名称验证 ====================
 /**
  * 输入时验证：字数不能超过20
  */
-const validateRoleDesc = () => {
-  const value = agentForm.value.roleDesc.trim()
+const validateRoleName = () => {
+  const value = agentForm.value.name.trim()
   if (value.length > 20) {
-    roleDescError.value = '智能体名称不能超过20个字符'
+    roleNameError.value = '智能体名称不能超过20个字符'
   } else {
-    // 不超过20字时清空错误（不处理空值，空值由失焦校验）
-    roleDescError.value = ''
+    roleNameError.value = ''
   }
 }
 
 /**
  * 失焦时验证：不能为空
  */
+const validateRoleNameBlur = () => {
+  const value = agentForm.value.name.trim()
+  validateRoleName()
+  if (value.length === 0) {
+    roleNameError.value = '请输入智能体名称'
+  }
+}
+
+// ==================== 角色简介验证 ====================
+const validateRoleDesc = () => {
+  const value = agentForm.value.roleDesc.trim()
+  if (value.length > 255) {
+    roleDescError.value = '角色简介不能超过255个字符'
+  } else {
+    roleDescError.value = ''
+  }
+}
+
 const validateRoleDescBlur = () => {
   const value = agentForm.value.roleDesc.trim()
-  // 先执行长度校验
   validateRoleDesc()
-  // 再校验空值
   if (value.length === 0) {
-    roleDescError.value = '请输入智能体名称'
+    roleDescError.value = '请输入角色简介'
   }
 }
 
@@ -210,9 +239,10 @@ const handleTogglePublic = () => {
 // ==================== 提交创建智能体 ====================
 const handleCreateAgent = async () => {
   // 1. 全表校验
+  validateRoleNameBlur()
   validateRoleDescBlur()
   validatePersonaCoreBlur()
-  if (roleDescError.value || personaCoreError.value) return
+  if (roleNameError.value || roleDescError.value || personaCoreError.value) return
 
   try {
     // 2. 调用接口（传入表单 + 头像文件）
@@ -366,11 +396,6 @@ const handleCreateAgent = async () => {
   box-shadow: none;
 }
 
-.btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px var(--shadow-color);
-  opacity: 0.95;
-}
 
 .btn:active {
   transform: translateY(0);

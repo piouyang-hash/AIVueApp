@@ -1,14 +1,19 @@
 <template>
-  <div class="ai-chat-container">
+  <div
+      class="ai-chat-container"
+      @touchstart="handleTouchStart"
+      @touchmove="handleTouchMove"
+      @touchend="handleTouchEnd"
+      @touchcancel="handleTouchCancel"
+  >
     <!-- 顶部导航栏（父组件保留） -->
     <header class="chat-header">
-      <button class="back-btn" @click="handleBack">
-        <img
-            class="back-icon"
-            :src="BackIcon"
-            alt="返回"
-            width="18"
-            height="18"
+      <button class="back-btn" @click="handleOpenSidebar" aria-label="会话列表" title="会话列表">
+        <SvgIcon
+            icon-class="list"
+            size="1.15rem"
+            className="back-icon"
+            color="var(--text-primary)"
         />
       </button>
 
@@ -20,7 +25,7 @@
               :style="{ color: isAiReplying ? 'rgb(55, 178, 77)' : 'var(--text-primary)' }"
               @click="handleRoleClick"
           >
-            {{ isAiReplying ? '对方输入中...' : (aiRoleStore.aiRoleList.find(item => item.roleId === aiRoleStore.currentRoleId)?.roleDesc || '智能助手') }}
+            {{ isAiReplying ? '对方输入中...' : currentRoleName }}
           </h1>
         </div>
       </div>
@@ -31,29 +36,49 @@
       </div>
     </header>
 
+    <!-- 选择模式顶部栏：覆盖在原头部上方，滑入/收回 -->
+    <MessageSelectionTopBar
+        :visible="selectionMode"
+        @cancel="handleCancelSelection"
+    />
+
     <!-- 中间对话区域：替换为自治组件AiChatContent -->
     <AiChatContent
         :session-uuid="route.params.sessionUuid"
         @avatar-click="handleAvatarClick"
         @init-complete="handleInitComplete"
+        @regenerate="handleRegenerate"
         ref="aiChatContentRef"
     />
 
     <!-- 引入独立的输入框组件 -->
     <!-- 核心修改：给AIInput绑定sendMessage事件 -->
     <AiInputSimple @sendMessage="handleAIInputSendMessage" />
+
+    <!-- 左侧抽屉：会话列表 -->
+    <ChatSidebar
+        :open="isSidebarOpen"
+        :dragging="sidebarDragging"
+        :progress="sidebarProgress"
+        @close="isSidebarOpen = false"
+    />
+
+    <!-- 全局确认弹窗：角色删除 / 会话删除等共用 -->
+    <ConfirmModal />
   </div>
 </template>
 
 <script setup>
 import {computed, ref} from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 // 导入资源（仅保留顶部导航/输入框相关）
-import BackIcon from '@/static/icons/back.svg'
 import HeartBeat from "@/components/AiSession/AiChat/heart-beat.vue";
 import AiChatContent from "@/components/AiSession/AiChat/AiChatContent.vue";
 import {
-  sendChatMessage
+  sendChatMessage,
+  regenerateChatMessage
 } from "@/services/ai_chat.service.js";
 // 导入自治组件AiChatContent
 import {useBaseSessionStore} from "@/stores/AiChat/baseSessionStore.js";
@@ -61,7 +86,16 @@ import {useChatDomainStore} from "@/stores/AiChat/session-related/combineMethod/
 import {useAiMessageTaskStore} from "@/stores/AiChat/session-related/aiMessageTaskStore.js";
 import {useAiMessageStore} from "@/stores/AiChat/session-related/aiMessageStore.js";
 import AiInputSimple from "@/components/Tiny/AiInputSimple.vue";
+import ChatSidebar from "@/components/AiSession/AiChat/ChatSidebar.vue";
+import MessageSelectionTopBar from "@/components/AiSession/AiChat/MessageSelectionTopBar.vue";
+import ConfirmModal from "@/components/Tiny/ConfirmModal.vue";
 import {useAiRoleStore} from "@/stores/AiChat/aiRoleStore.js";
+import {useMessageStore} from "@/stores/messageStore.js";
+import {useSidebarEdgeSwipe} from "@/composables/useSidebarEdgeSwipe.js";
+
+defineOptions({
+  name: 'AIChat'
+})
 
 // 初始化仓库实例
 const aiRoleStore = useAiRoleStore()
@@ -70,11 +104,24 @@ const baseSessionStore = useBaseSessionStore()
 const chatDomainStore = useChatDomainStore()
 const aiMessageTaskStore = useAiMessageTaskStore()
 const aiMessageStore = useAiMessageStore()
+const messageStore = useMessageStore()
+const { selectionMode } = storeToRefs(messageStore)
+
+const handleCancelSelection = () => {
+  messageStore.exitSelection()
+}
 
 // 初始化实例（仅保留核心依赖）
 const route = useRoute()
-const router = useRouter()
 const aiChatContentRef = ref(null) // 可选：获取AiChatContent组件实例
+
+// 顶部标题：当前会话所属角色的展示名（兼容没有 name 的旧数据）
+const currentRoleName = computed(() => {
+  const roleId = aiRoleStore.currentRoleId
+  if (roleId == null) return '智能助手'
+  const role = (aiRoleStore.aiRoleList || []).find(item => String(item.roleId) === String(roleId))
+  return role?.name || role?.roleDesc || '智能助手'
+})
 
 // AI是否正在回复（响应式状态，模板可用）
 const isAiReplying = computed(() => {
@@ -125,12 +172,79 @@ const handleAIInputSendMessage = async ({ content, sessionUuid }) => {
   }
 }
 
+// ==============================================
+// 重新生成最后一轮AI回复（覆盖式，不新增用户消息）
+// ==============================================
+const handleRegenerate = async (item) => {
+  const sessionUuid = baseSessionStore.currentSessionUuid || route.params.sessionUuid
+  if (!sessionUuid || !item?.messageId) return
+
+  // 防止生成中点击、连点或重复请求
+  const taskList = aiMessageTaskStore.sessionTaskMap[sessionUuid] || []
+  if (taskList.some(task => task.status === 'pending')) {
+    ElMessage.warning('当前正在生成回复，请稍后再试')
+    return
+  }
+  if (aiMessageStore.regeneratingTaskMap[sessionUuid]) {
+    ElMessage.warning('当前正在重新生成，请稍后再试')
+    return
+  }
+
+  aiMessageStore.beginRegenerateRequest(sessionUuid, item.messageId)
+
+  try {
+    // 后端返回：sessionUuid:taskId:userMessageId
+    const uniqueKey = await regenerateChatMessage(sessionUuid, item.messageId)
+    const [resSessionUuid, taskId] = String(uniqueKey || '').split(':')
+    if (!taskId) {
+      throw new Error('重新生成任务返回格式错误')
+    }
+
+    const targetSessionUuid = resSessionUuid || sessionUuid
+    if (targetSessionUuid !== sessionUuid) {
+      aiMessageStore.clearRegenerateState(sessionUuid)
+      aiMessageStore.beginRegenerateRequest(targetSessionUuid, item.messageId)
+    }
+
+    // WS 帧可能比 HTTP 响应先到：已结束的任务不再重新登记
+    if (aiMessageStore.isRegenerateTaskSettled(targetSessionUuid, taskId)) {
+      return
+    }
+
+    // 不创建用户等待消息：原用户消息已经在列表中
+    aiMessageStore.bindRegenerateTask(targetSessionUuid, taskId, item.messageId)
+    aiMessageTaskStore.addSessionTask(targetSessionUuid, taskId)
+  } catch (err) {
+    aiMessageStore.clearRegenerateState(sessionUuid)
+    ElMessage.error(err?.message || '重新生成失败，请稍后重试')
+    console.error('重新生成失败：', err)
+  }
+}
+
 
 // ========== 仅保留父组件专属逻辑 ==========
-// 返回按钮逻辑
-const handleBack = () => {
-  router.push({ name: 'ChatListPage' })
+// 左侧抽屉开关：组件被 KeepAlive 缓存，去个人主页再返回状态保留
+const isSidebarOpen = ref(false)
+const handleOpenSidebar = () => {
+  isSidebarOpen.value = true
 }
+const handleCloseSidebar = () => {
+  isSidebarOpen.value = false
+}
+
+// 左侧边缘右滑打开抽屉：手势逻辑在 composable，页面只接状态
+const {
+  dragging: sidebarDragging,
+  progress: sidebarProgress,
+  handleTouchStart,
+  handleTouchMove,
+  handleTouchEnd,
+  handleTouchCancel
+} = useSidebarEdgeSwipe({
+  isOpen: () => isSidebarOpen.value,
+  onOpen: handleOpenSidebar,
+  onClose: handleCloseSidebar
+})
 
 // 可选：接收AiChatContent组件的头像点击事件（按需扩展）
 const handleAvatarClick = ({ item, index }) => {
@@ -153,6 +267,7 @@ const handleInitComplete = () => {
 <style scoped>
 /* 保留原有的非输入框样式 */
 .ai-chat-container {
+  position: relative;
   width: 100%;
   height: var(--app-height, 100dvh);
   max-width: 100%;
@@ -191,10 +306,6 @@ const handleInitComplete = () => {
   font-size: 14px;
 }
 
-.back-btn:hover {
-  background-color: var(--gray-100);
-  color: var(--primary-color);
-}
 
 .back-icon {
   flex-shrink: 0;

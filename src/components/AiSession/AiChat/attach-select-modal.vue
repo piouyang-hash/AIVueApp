@@ -97,9 +97,6 @@ onBeforeUnmount(() => {
   transition: background-color 0.18s ease, transform 0.12s ease;
 }
 
-.option-item:hover {
-  background-color: var(--gray-100, #e9ecef);
-}
 
 .option-item:active {
   background-color: var(--gray-200, #dee2e6);

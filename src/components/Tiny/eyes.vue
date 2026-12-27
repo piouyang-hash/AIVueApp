@@ -69,9 +69,6 @@ const handleToggle = () => {
   transition: opacity 0.2s ease;
 }
 
-.password-toggle:hover {
-  opacity: 0.8;
-}
 
 .toggle-icon {
   width: 20px;

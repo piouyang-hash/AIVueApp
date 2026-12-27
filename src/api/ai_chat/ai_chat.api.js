@@ -17,3 +17,19 @@ export function sendChatMessageApi(params) {
         data: params
     });
 }
+
+/**
+ * 重新生成最后一轮AI回复（覆盖式，不新增消息）
+ * 对应后端：POST /ai/chat/regenerate
+ * @param {Object} params
+ * @param {string} params.sessionUuid - 会话UUID
+ * @param {string} params.assistantMessageId - 要重新生成的AI消息ID
+ * @returns {Promise<string>} - 返回 会话UUID:任务ID:用户消息ID
+ */
+export function regenerateChatMessageApi(params) {
+    return withAuth(aiChatRequest, {
+        url: '/ai/chat/regenerate',
+        method: 'POST',
+        data: params
+    });
+}

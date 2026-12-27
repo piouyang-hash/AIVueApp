@@ -12,7 +12,7 @@
       />
     </div>
 
-    <!-- 🔥 新增：切分消息 选项 -->
+    <!-- 切分消息 选项 -->
     <div class="function-item clickable">
       <SvgIcon icon-class="split" className="item-icon-svg split-icon" />
       <span class="item-text">切分消息</span>
@@ -20,6 +20,16 @@
       <DaySlide
           :is-active="configStore.isSplitMessageEnabled"
           :on-toggle="handleToggleSplitMessage"
+      />
+    </div>
+
+    <!-- 携带头像 选项 -->
+    <div class="function-item clickable">
+      <SvgIcon icon-class="user-avatar" className="item-icon-svg" />
+      <span class="item-text">携带头像</span>
+      <DaySlide
+          :is-active="configStore.isShowAvatarEnabled"
+          :on-toggle="handleToggleShowAvatar"
       />
     </div>
 
@@ -66,7 +76,7 @@ import { useUserStore } from '@/stores/user.js'
 import { useModalStore } from '@/stores/modalStore.js'
 import DaySlide from "@/components/Tiny/DaySlide.vue";
 import { useAiSoftwareConfigStore } from '@/stores/aiSoftwareConfig'
-import { toggleActiveChatMode, toggleSplitAiMessage } from "@/services/ai_chat.config.service.js"
+import { toggleActiveChatMode, toggleShowAvatar, toggleSplitAiMessage } from "@/services/ai_chat.config.service.js"
 
 const userStore = useUserStore()
 const router = useRouter()
@@ -86,6 +96,12 @@ const handleToggleAgent = () => {
 const handleToggleSplitMessage = () => {
   configStore.toggleSplitMessage() // store切换状态
   toggleSplitAiMessage() // 调用后端切换接口
+}
+
+// ============== 携带头像 切换 ==============
+const handleToggleShowAvatar = () => {
+  configStore.toggleShowAvatar()
+  toggleShowAvatar()
 }
 
 // 我的钱包点击事件（新增）

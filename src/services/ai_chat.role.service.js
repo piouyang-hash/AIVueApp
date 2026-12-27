@@ -12,7 +12,7 @@ export async function getMyAiRoleList() {
 
 /**
  * 创建AI智能体（业务方法）
- * @param {Object} aiRoleDTO - AI角色表单数据（roleDesc/personaCore/personaTone/visibleScope）
+ * @param {Object} aiRoleDTO - AI角色表单数据（name/roleDesc/personaCore/personaTone/visibleScope）
  * @param {File|undefined} [roleAvatar] - 头像文件（可选，不传则不更新头像）
  */
 export async function createAiRole(aiRoleDTO, roleAvatar) {

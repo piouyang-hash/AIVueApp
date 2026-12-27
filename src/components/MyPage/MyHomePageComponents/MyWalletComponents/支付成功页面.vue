@@ -139,9 +139,6 @@ const goOrderDetail = () => {
   border-radius: var(--radius-sm);
   transition: var(--transition-default);
 }
-.back-btn:hover {
-  background-color: var(--btn-hover-bg);
-}
 .back-icon {
   font-size: 1.1rem;
   color: var(--text-primary);

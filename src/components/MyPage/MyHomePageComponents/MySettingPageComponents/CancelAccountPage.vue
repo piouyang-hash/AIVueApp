@@ -192,9 +192,6 @@ const handleConfirm = async () => {
   transition: all 0.2s ease;
 }
 
-.cancel-btn:hover {
-  background-color: var(--gray-300);
-}
 
 .confirm-btn {
   flex: 1;
@@ -215,7 +212,4 @@ const handleConfirm = async () => {
   cursor: pointer;
 }
 
-.confirm-btn:not(:disabled):hover {
-  background-color: #c92a2a;
-}
 </style>

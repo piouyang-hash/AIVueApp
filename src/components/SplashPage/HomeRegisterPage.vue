@@ -525,9 +525,6 @@ const goToLogin = () => {
   margin: 8px 0 20px 0;
 }
 
-.register-submit-btn:hover:not(:disabled) {
-  background-color: #1f2937;
-}
 
 .register-submit-btn:disabled {
   background-color: #9ca3af;
@@ -550,9 +547,6 @@ const goToLogin = () => {
   font-weight: 500;
 }
 
-.privacy-link:hover {
-  text-decoration: underline;
-}
 
 /* 分割线 */
 .divider {
@@ -589,10 +583,6 @@ const goToLogin = () => {
   transition: all 0.2s ease;
 }
 
-.login-btn:hover {
-  border-color: #9ca3af;
-  background-color: #f9fafb;
-}
 
 /* 底部信息（背景低调 + 文字突出） */
 .footer {

@@ -111,10 +111,6 @@ const handleBack = () => {
   font-size: 14px;
 }
 
-.back-btn:hover {
-  background-color: var(--gray-100);
-  color: var(--primary-color);
-}
 
 .back-icon {
   flex-shrink: 0;
@@ -203,9 +199,6 @@ const handleBack = () => {
   margin-top: 8px;
 }
 
-.visitor-login-btn:hover {
-  background-color: var(--primary-color-dark);
-}
 
 /* 静态输入框样式 */
 .visitor-input-area {
@@ -260,7 +253,4 @@ const handleBack = () => {
   border-radius: 3px;
 }
 
-.chat-content::-webkit-scrollbar-thumb:hover {
-  background: var(--gray-400);
-}
 </style>

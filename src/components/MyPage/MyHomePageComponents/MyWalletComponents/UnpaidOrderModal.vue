@@ -175,16 +175,10 @@ const handleConfirmCancel = async () => {
   border: 1px solid #cccccc;
 }
 
-.btn-secondary:hover {
-  background: #f5f5f5;
-}
 
 .btn-primary {
   background: #1677ff;
   color: #ffffff;
 }
 
-.btn-primary:hover {
-  background: #4096ff;
-}
 </style>
